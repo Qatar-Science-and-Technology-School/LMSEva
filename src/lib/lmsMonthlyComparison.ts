@@ -26,6 +26,16 @@ import {
   OCTOBER_SUBJECTS_LMS_STATS,
 } from './lmsReportOctober2026';
 
+import {
+  NOVEMBER_2026_LMS_METRICS,
+  NOVEMBER_2026_LMS_TEACHERS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_TOP_10_INDEX_TEACHERS,
+  NOVEMBER_DEPARTMENT_CHAMPIONS_10,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_SUBJECTS_LMS_STATS,
+} from './lmsReportNovember2026';
+
 // ── 1. ملخص المقارنة العامة والمؤشرات الصافية (LMS Overview Comparison) ──
 export const LMS_MONTHLY_OVERVIEW_COMPARISON = {
   // بيانات سبتمبر التراكمية
@@ -91,6 +101,49 @@ export const LMS_MONTHLY_OVERVIEW_COMPARISON = {
     teachersChange: 47 - 42, // +5 معلمين إضافيين نشطين
     sectionsChange: 20 - 19, // +1 شعبة دراسية مضافة حديثاً (11/5)
     teachers100GradingChange: 11 - 5, // +6 معلمين جدد حققوا 100% تصحيح
+  },
+
+  // بيانات نوفمبر التراكمية (التقرير التجميعي الصادر 6 ديسمبر 2026)
+  novemberCumulative: {
+    label: 'نوفمبر 2026 (التقرير المعتمد 6 ديسمبر)',
+    reportDate: '6 ديسمبر 2026',
+    totalLessons: 3003,
+    visibleLessons: 1958,
+    hiddenLessons: 1045,
+    visiblePercent: 65.2,
+    validLessons: 2982,
+    validPercent: 99.3,
+    assessmentsCreated: 485,
+    assessmentsAssigned: 447,
+    submissionsTotal: 4782,
+    submissionsGraded: 3984,
+    submissionsPending: 798,
+    gradingRate: 83.3,
+    solveRate: 64.7,
+    teachersCount: 46,
+    teachers100Grading: 14,
+    teachers100Lessons: 7,
+    sectionsCount: 20,
+  },
+
+  // صافي إنجاز شهر نوفمبر 2026 (فترة 1 نوفمبر – 6 ديسمبر مقارنة بأكتوبر)
+  novemberNet: {
+    label: 'صافي إنجاز شهر نوفمبر 2026 (نوفمبر - أكتوبر)',
+    period: 'فترة 1 نوفمبر – 6 ديسمبر 2026',
+    netTotalLessons: 3003 - 3026, // -23 (بعد تنظيف 471 درساً مخفياً وإضافة +448)
+    netTotalLessonsGrowthPercent: Number((((3003 - 3026) / 3026) * 100).toFixed(1)), // -0.8%
+    netVisibleLessons: 1958 - 1245, // +713 درساً ظاهراً جديداً في نوفمبر
+    netVisibleLessonsGrowthPercent: Number((((1958 - 1245) / 1245) * 100).toFixed(1)), // +57.3%
+    netHiddenLessons: 1045 - 1781, // -736 درساً مخفياً
+    netAssessmentsCreated: 485 - 287, // +198 تقييماً منشأً
+    netAssessmentsAssigned: 447 - 248, // +199 تقييماً مسنداً
+    netGradedSubmissions: 3984 - 1972, // +2,012 تسليماً مصححاً
+    pendingChange: 798 - 445, // +353 تسليماً معلقاً (بسبب تضاعف التسليمات)
+    gradingRateChange: Number((83.3 - 81.6).toFixed(1)), // +1.7% تحسن في نسبة التصحيح
+    solveRateChange: Number((64.7 - 57.5).toFixed(1)), // +7.2% تحسن في نسبة الحل
+    teachersChange: 46 - 47, // -1
+    sectionsChange: 0,
+    teachers100GradingChange: 14 - 11, // +3 معلمين جدد بـ 100% تصحيح
   },
 };
 
@@ -190,8 +243,8 @@ export const FULL_YEAR_2026_2027_LMS_MONTHLY_COMPARISONS: FullYearMonthlyCompari
     label: 'أكتوبر 2026',
     reportDate: '23 أكتوبر 2026',
     isCertified: true,
-    isCurrentActive: true,
-    statusBadge: { label: 'الشهر المعتمد حالياً', color: '#0F2044', bg: '#00B4D8' },
+    isCurrentActive: false,
+    statusBadge: { label: 'معتمد ومكتمل', color: '#065F46', bg: '#DCFCE7' },
     cumulative: {
       totalLessons: 3026,
       visibleLessons: 1245,
@@ -229,41 +282,41 @@ export const FULL_YEAR_2026_2027_LMS_MONTHLY_COMPARISONS: FullYearMonthlyCompari
     monthName: 'نوفمبر',
     year: 2026,
     label: 'نوفمبر 2026',
-    reportDate: 'نهاية نوفمبر 2026',
-    isCertified: false,
-    isCurrentActive: false,
-    statusBadge: { label: 'بانتظار كشوف الشهر', color: '#92400E', bg: '#FEF3C7' },
+    reportDate: '6 ديسمبر 2026',
+    isCertified: true,
+    isCurrentActive: true,
+    statusBadge: { label: 'الشهر المعتمد حالياً', color: '#0F2044', bg: '#00B4D8' },
     cumulative: {
-      totalLessons: 0,
-      visibleLessons: 0,
-      visiblePercent: 0,
-      hiddenLessons: 0,
-      validLessons: 0,
-      validPercent: 0,
-      assessmentsCreated: 0,
-      submissionsTotal: 0,
-      submissionsGraded: 0,
-      submissionsPending: 0,
-      gradingRate: 0,
-      solveRate: 0,
-      teachersCount: 47,
-      teachers100Grading: 0,
+      totalLessons: 3003,
+      visibleLessons: 1958,
+      visiblePercent: 65.2,
+      hiddenLessons: 1045,
+      validLessons: 2982,
+      validPercent: 99.3,
+      assessmentsCreated: 485,
+      submissionsTotal: 4782,
+      submissionsGraded: 3984,
+      submissionsPending: 798,
+      gradingRate: 83.3,
+      solveRate: 64.7,
+      teachersCount: 46,
+      teachers100Grading: 14,
       sectionsCount: 20,
     },
     net: {
-      netTotalLessons: 0,
-      netTotalLessonsGrowthPercent: 0,
-      netVisibleLessons: 0,
-      netVisibleGrowthPercent: 0,
-      netAssessments: 0,
-      netGradedSubmissions: 0,
-      pendingChange: 0,
-      gradingRateChange: 0,
-      teachers100GradingChange: 0,
-      solveRateChange: 0,
-      teachersCountChange: 0,
+      netTotalLessons: -23,
+      netTotalLessonsGrowthPercent: -0.8,
+      netVisibleLessons: 713,
+      netVisibleGrowthPercent: 57.3,
+      netAssessments: 198,
+      netGradedSubmissions: 2012,
+      pendingChange: 353,
+      gradingRateChange: 1.7,
+      teachers100GradingChange: 3,
+      solveRateChange: 7.2,
+      teachersCountChange: -1,
     },
-    impactSummary: 'مجدول / بانتظار استلام التقرير التجميعي لشهر نوفمبر عند حلوله',
+    impactSummary: 'قفزة في الدروس الظاهرة (+713 لتصل 65.2%)، ارتفاع نسبة الحل لـ 64.7% (+7.2) والتصحيح لـ 83.3% (+1.7)، وإسناد 447 تقييماً',
   },
   {
     monthId: '2026-12',
@@ -545,9 +598,10 @@ export const LMS_TAKREEM_MONTHLY_EVOLUTION = {
     { teacherName: 'محمد ورسامي عمر', department: 'اللغة الإنجليزية', score: 84.15, rank: 'المركز العاشر على المدرسة وفارس قسم اللغة الإنجليزية' },
   ],
 
-  // مقارنة العشرة الأوائل بين الشهرين
+  // مقارنة العشرة الأوائل بين الأشهر الثلاثة
   top10Comparison: {
     september: TOP_10_INDEX_TEACHERS,
     october: OCTOBER_TOP_10_INDEX_TEACHERS,
+    november: NOVEMBER_TOP_10_INDEX_TEACHERS,
   },
 };

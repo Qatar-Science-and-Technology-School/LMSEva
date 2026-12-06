@@ -951,7 +951,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
   const [activeCategory, setActiveCategory] = useState<ReportCategory>('all');
   const [reportType, setReportType] = useState<ReportType>('op_plan');
   const [selYear, setSelYear] = useState(propYear || ACADEMIC_YEARS[ACADEMIC_YEARS.length - 1]);
-  const realCurrentMonth = getRealCurrentAcademicMonthDef().nameAr || 'أكتوبر';
+  const realCurrentMonth = getRealCurrentAcademicMonthDef().nameAr || 'نوفمبر';
   const [selMonth, setSelMonth] = useState(realCurrentMonth);
   const [selDept, setSelDept] = useState('');
   const [selTeacherId, setSelTeacherId] = useState('');
@@ -1300,7 +1300,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
     // Monthly Aggregate Lessons
     if (reportType === 'monthly_lessons_report') {
       const mData = resolveMonthData(selMonth);
-      const activeCount = mData.teachersList.filter((t: any) => (t.lessonsTotal || 0) > 0).length || (mData.isOct ? 47 : 42);
+      const activeCount = mData.teachersList.filter((t: any) => (t.lessonsUploaded || t.lessonsTotal || 0) > 0).length || (mData.isNov ? 46 : mData.isOct ? 47 : 42);
       return [
         { label: 'إجمالي الدروس الرقمية', value: `${mData.metrics.totalLessons.toLocaleString()} درساً`, color: '#0F2044', sub: `شامل لشهر ${mData.monthLabel}` },
         { label: 'الدروس المرئية للطلاب', value: `${mData.metrics.lessonsVisible.toLocaleString()} (${mData.metrics.lessonsVisiblePercent}%)`, color: '#10B981', sub: 'متاحة للطلاب عبر المنصة' },

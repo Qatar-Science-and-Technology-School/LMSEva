@@ -938,7 +938,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
                 بيانات شهر {selectedMonth} للعام الأكاديمي {selectedAcademicYear} قيد الجدولة والاعتماد
               </h4>
               <p style={{ margin: 0, fontSize: '0.82rem', color: '#B45309', lineHeight: 1.5 }}>
-                سيتم استخراج تقارير نظام قطر للتعليم (QES) الرسمية لهذا الشهر فور انتهائه. يمكنك حالياً استعراض تحليلات شهري أكتوبر وسبتمبر 2026 المعتمدة.
+                سيتم استخراج تقارير نظام قطر للتعليم (QES) الرسمية لهذا الشهر فور انتهائه. يمكنك حالياً استعراض تحليلات أشهر نوفمبر وأكتوبر وسبتمبر 2026 المعتمدة.
               </p>
             </div>
           </div>
@@ -975,7 +975,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
           {
             title: 'إجمالي الشعب الدراسية',
             value: `${activeMetrics.totalSections} شعبة`,
-            sub: isOct ? '4 صفوف (9، 10، 11، 12)' : '5 صفوف (7، 9، 10، 11، 12)',
+            sub: '5 صفوف (7، 9، 10، 11، 12)',
             icon: '🏫',
             color: '#0F2044',
             bg: '#F1F5F9',
@@ -1007,7 +1007,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
           {
             title: 'نسبة إنجاز التصحيح',
             value: `${activeMetrics.gradingRate}%`,
-            sub: isOct ? '11 معلماً أتموا التصحيح 100%' : '13 معلماً أتموا التصحيح 100%',
+            sub: `${(activeMetrics as any).teachers100PercentGrading ?? 14} معلماً أتموا التصحيح 100%`,
             icon: '✍️',
             color: '#7C3AED',
             bg: '#EDE9FE',

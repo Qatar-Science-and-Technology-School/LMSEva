@@ -16,6 +16,10 @@ import {
   OCTOBER_DEPARTMENT_CHAMPIONS_10,
   OCTOBER_SECTIONS_LMS_STATS,
   OCTOBER_2026_LMS_TEACHERS,
+  NOVEMBER_TOP_10_INDEX_TEACHERS,
+  NOVEMBER_DEPARTMENT_CHAMPIONS_10,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_2026_LMS_TEACHERS,
   isSuperAdmin,
   getRealCurrentMonthName,
   isMonthCertified,
@@ -160,10 +164,11 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
 
   const [selYear, setSelYear] = useState(propYear || ACADEMIC_YEARS[ACADEMIC_YEARS.length - 1]);
   const [selMonth, setSelMonth] = useState(() => getRealCurrentMonthName());
+  const isSep = selMonth === 'سبتمبر';
   const isOct = selMonth === 'أكتوبر';
-  const activeTop10 = isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : TOP_10_INDEX_TEACHERS;
-  const activeDeptChampions = isOct ? OCTOBER_DEPARTMENT_CHAMPIONS_10 : DEPARTMENT_CHAMPIONS_10;
-  const activeTopSections = isOct ? OCTOBER_SECTIONS_LMS_STATS.slice(0, 5) : SECTIONS_LMS_STATS.slice(0, 5);
+  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : NOVEMBER_TOP_10_INDEX_TEACHERS;
+  const activeDeptChampions = isSep ? DEPARTMENT_CHAMPIONS_10 : isOct ? OCTOBER_DEPARTMENT_CHAMPIONS_10 : NOVEMBER_DEPARTMENT_CHAMPIONS_10;
+  const activeTopSections = isSep ? SECTIONS_LMS_STATS.slice(0, 5) : isOct ? OCTOBER_SECTIONS_LMS_STATS.slice(0, 5) : NOVEMBER_SECTIONS_LMS_STATS.slice(0, 5);
   const [selDept, setSelDept] = useState('');
   const [search, setSearch] = useState('');
   const [selPerf, setSelPerf] = useState('');
@@ -202,7 +207,7 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
   useEffect(() => {
     // 1. Instant local read with version invalidation
     try {
-      const vKey = 'takreem_custom_v2026_10';
+      const vKey = 'takreem_custom_v2026_11';
       if (!localStorage.getItem(vKey)) {
         localStorage.removeItem('takreem_custom_top10_names');
         localStorage.removeItem('takreem_custom_dept_champions');
@@ -584,13 +589,13 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
               >
                 {APPROVED_MONTHS.map(m => (
                   <option key={m} value={m} style={{ color: '#0F2044', fontWeight: 700 }}>
-                    شهر {m} {m === 'أكتوبر' ? '(المعتمد - أحدث تقرير)' : m === 'سبتمبر' ? '(المعتمد)' : ''}
+                    شهر {m} {m === 'نوفمبر' ? '(المعتمد - أحدث تقرير)' : (m === 'أكتوبر' || m === 'سبتمبر') ? '(المعتمد)' : ''}
                   </option>
                 ))}
               </select>
               <span
                 style={{
-                  background: (selMonth === 'سبتمبر' || selMonth === 'أكتوبر') ? '#10B981' : '#F59E0B',
+                  background: (selMonth === 'سبتمبر' || selMonth === 'أكتوبر' || selMonth === 'نوفمبر') ? '#10B981' : '#F59E0B',
                   color: '#fff',
                   fontSize: '0.7rem',
                   fontWeight: 800,

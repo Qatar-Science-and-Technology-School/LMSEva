@@ -29,6 +29,20 @@ import {
   OCTOBER_FOLLOWUP_PARTIAL_TEACHERS,
   OCTOBER_UNASSIGNED_EVAL_TEACHERS,
   OCTOBER_ZERO_LESSON_TEACHERS,
+  NOVEMBER_2026_LMS_METRICS,
+  NOVEMBER_2026_LMS_TEACHERS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_TOP_10_INDEX_TEACHERS,
+  NOVEMBER_DEPARTMENT_PERFORMANCE_LIST,
+  NOVEMBER_ADMINISTRATIVE_RATINGS_LIST,
+  NOVEMBER_TOP_OVERALL_TEACHERS,
+  NOVEMBER_TOP_DEPT_TEACHERS,
+  NOVEMBER_TOP_LESSONS_TEACHERS,
+  NOVEMBER_TOP_GRADED_TEACHERS,
+  NOVEMBER_FOLLOWUP_PENDING_TEACHERS,
+  NOVEMBER_FOLLOWUP_PARTIAL_TEACHERS,
+  NOVEMBER_UNASSIGNED_EVAL_TEACHERS,
+  NOVEMBER_ZERO_LESSON_TEACHERS,
   LMS_MONTHLY_OVERVIEW_COMPARISON,
   LMS_GRADES_MONTHLY_COMPARISON,
   FULL_YEAR_2026_2027_LMS_MONTHLY_COMPARISONS,
@@ -91,21 +105,23 @@ export default function PlatformReportTab({
   );
   const currentMonthObj = EVALUATION_MONTHS.find(m => m.id === selectedMonthId) || EVALUATION_MONTHS[0];
 
+  const isSep = selectedMonthId === '2026-09';
   const isOct = selectedMonthId === '2026-10';
-  const activeMetrics = isOct ? OCTOBER_2026_LMS_METRICS : SEPTEMBER_2026_LMS_METRICS;
-  const activeTeachers = isOct ? OCTOBER_2026_LMS_TEACHERS : SEPTEMBER_2026_LMS_TEACHERS;
-  const activeGradeStats = isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : GRADE_LEVEL_LMS_STATS;
-  const activeTop10 = isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : TOP_10_INDEX_TEACHERS;
-  const activeDeptPerf = isOct ? OCTOBER_DEPARTMENT_PERFORMANCE_LIST : DEPARTMENT_PERFORMANCE_LIST;
-  const activeAdminRatings = isOct ? OCTOBER_ADMINISTRATIVE_RATINGS_LIST : ADMINISTRATIVE_RATINGS_LIST;
-  const activeTopOverall = isOct ? OCTOBER_TOP_OVERALL_TEACHERS : TOP_OVERALL_TEACHERS;
-  const activeTopDept = isOct ? OCTOBER_TOP_DEPT_TEACHERS : TOP_DEPT_TEACHERS;
-  const activeTopLessons = isOct ? OCTOBER_TOP_LESSONS_TEACHERS : TOP_LESSONS_TEACHERS;
-  const activeTopGraded = isOct ? OCTOBER_TOP_GRADED_TEACHERS : TOP_GRADED_TEACHERS;
-  const activeFollowupPending = isOct ? OCTOBER_FOLLOWUP_PENDING_TEACHERS : FOLLOWUP_PENDING_TEACHERS;
-  const activeFollowupPartial = isOct ? OCTOBER_FOLLOWUP_PARTIAL_TEACHERS : FOLLOWUP_PARTIAL_TEACHERS;
-  const activeUnassignedEval = isOct ? OCTOBER_UNASSIGNED_EVAL_TEACHERS : UNASSIGNED_EVAL_TEACHERS;
-  const activeZeroLesson = isOct ? OCTOBER_ZERO_LESSON_TEACHERS : ZERO_LESSON_TEACHERS;
+  const isNov = !isSep && !isOct;
+  const activeMetrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS;
+  const activeTeachers = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : NOVEMBER_2026_LMS_TEACHERS;
+  const activeGradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS;
+  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : NOVEMBER_TOP_10_INDEX_TEACHERS;
+  const activeDeptPerf = isSep ? DEPARTMENT_PERFORMANCE_LIST : isOct ? OCTOBER_DEPARTMENT_PERFORMANCE_LIST : NOVEMBER_DEPARTMENT_PERFORMANCE_LIST;
+  const activeAdminRatings = isSep ? ADMINISTRATIVE_RATINGS_LIST : isOct ? OCTOBER_ADMINISTRATIVE_RATINGS_LIST : NOVEMBER_ADMINISTRATIVE_RATINGS_LIST;
+  const activeTopOverall = isSep ? TOP_OVERALL_TEACHERS : isOct ? OCTOBER_TOP_OVERALL_TEACHERS : NOVEMBER_TOP_OVERALL_TEACHERS;
+  const activeTopDept = isSep ? TOP_DEPT_TEACHERS : isOct ? OCTOBER_TOP_DEPT_TEACHERS : NOVEMBER_TOP_DEPT_TEACHERS;
+  const activeTopLessons = isSep ? TOP_LESSONS_TEACHERS : isOct ? OCTOBER_TOP_LESSONS_TEACHERS : NOVEMBER_TOP_LESSONS_TEACHERS;
+  const activeTopGraded = isSep ? TOP_GRADED_TEACHERS : isOct ? OCTOBER_TOP_GRADED_TEACHERS : NOVEMBER_TOP_GRADED_TEACHERS;
+  const activeFollowupPending = isSep ? FOLLOWUP_PENDING_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PENDING_TEACHERS : NOVEMBER_FOLLOWUP_PENDING_TEACHERS;
+  const activeFollowupPartial = isSep ? FOLLOWUP_PARTIAL_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PARTIAL_TEACHERS : NOVEMBER_FOLLOWUP_PARTIAL_TEACHERS;
+  const activeUnassignedEval = isSep ? UNASSIGNED_EVAL_TEACHERS : isOct ? OCTOBER_UNASSIGNED_EVAL_TEACHERS : NOVEMBER_UNASSIGNED_EVAL_TEACHERS;
+  const activeZeroLesson = isSep ? ZERO_LESSON_TEACHERS : isOct ? OCTOBER_ZERO_LESSON_TEACHERS : NOVEMBER_ZERO_LESSON_TEACHERS;
 
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -256,7 +272,7 @@ export default function PlatformReportTab({
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
             <span style={{ background: 'rgba(255,255,255,0.12)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem' }}>
-              👥 {isOct ? '47 معلماً بالدروس · 27 معلماً بالتقييمات' : '42 معلماً بالدروس · 26 معلماً بالتقييمات'}
+              👥 {isNov ? '46 معلماً بالدروس · 32 معلماً بالتقييمات' : isOct ? '47 معلماً بالدروس · 27 معلماً بالتقييمات' : '42 معلماً بالدروس · 26 معلماً بالتقييمات'}
             </span>
             <span style={{ background: 'rgba(255,255,255,0.12)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem' }}>
               🏫 {activeMetrics.totalSections} شعبة · {activeMetrics.lessonRecords} سجل دروس · {activeMetrics.subjectSectionRecords} سجل تقييمات
@@ -663,7 +679,11 @@ export default function PlatformReportTab({
             {activeMetrics.teachersCount} <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>/ 63 كادراً</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#3B82F6' }}>
-            {isOct ? '47 معلماً بالدروس (8 حققوا 100%) · 27 بالتقييمات (11 أتموا 100% تصحيح)' : '42 معلماً بالدروس (15 حققوا 100%) · 26 بالتقييمات (5 متميزون)'}
+            {isNov
+              ? '46 معلماً بالدروس (7 حققوا 100%) · 32 بالتقييمات (14 أتموا 100% تصحيح)'
+              : isOct
+              ? '47 معلماً بالدروس (8 حققوا 100%) · 27 بالتقييمات (11 أتموا 100% تصحيح)'
+              : '42 معلماً بالدروس (15 حققوا 100%) · 26 بالتقييمات (5 متميزون)'}
           </div>
         </div>
 
@@ -673,7 +693,7 @@ export default function PlatformReportTab({
             {activeMetrics.assignedEvaluations} <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>تقييماً مسنداً</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#10B981' }}>
-            بمعدل {(activeMetrics.assignedEvaluations / activeMetrics.totalSections).toFixed(1)} لكل شعبة · {isOct ? '28 سجلاً حقق المستهدف الأسبوعي' : '8 معلمين حققوا المعدل الأسبوعي (4 فأكثر)'}
+            بمعدل {(activeMetrics.assignedEvaluations / activeMetrics.totalSections).toFixed(1)} لكل شعبة · {isNov ? '42 سجلاً حقق المستهدف الكامل (5 فأكثر)' : isOct ? '28 سجلاً حقق المستهدف الأسبوعي' : '8 معلمين حققوا المعدل الأسبوعي (4 فأكثر)'}
           </div>
         </div>
 
@@ -683,7 +703,7 @@ export default function PlatformReportTab({
             {activeMetrics.weightedSolveRate}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>/ المستهدف 80%</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#8B5CF6' }}>
-            {isOct ? '28 شعبة-مادة حققت المستهدف (≥80%) · الصف 9 الأعلى حلًا' : '39 شعبة-مادة حققت المستهدف (46.4%) · الصف 10 الأعلى (73.2%)'}
+            {isNov ? '42 شعبة-مادة حققت المستهدف (≥80%) · الصف 7 الأعلى حلاً (73%)' : isOct ? '28 شعبة-مادة حققت المستهدف (≥80%) · الصف 9 الأعلى حلًا' : '39 شعبة-مادة حققت المستهدف (46.4%) · الصف 10 الأعلى (73.2%)'}
           </div>
         </div>
 
@@ -693,7 +713,7 @@ export default function PlatformReportTab({
             {activeMetrics.gradingRate}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>({activeMetrics.gradedSubmissions.toLocaleString()} / {activeMetrics.totalSubmissions.toLocaleString()})</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#00B4D8' }}>
-            {isOct ? '11 معلماً أتموا 100% · 445 تسليماً معلقاً' : '13 معلماً أتموا 100% · 519 تسليماً غير مصحح في 40 شعبة-مادة'}
+            {isNov ? '14 معلماً أتموا 100% · 798 تسليماً غير مصحح' : isOct ? '11 معلماً أتموا 100% · 445 تسليماً معلقاً' : '13 معلماً أتموا 100% · 519 تسليماً غير مصحح في 40 شعبة-مادة'}
           </div>
         </div>
 
@@ -703,7 +723,7 @@ export default function PlatformReportTab({
             {activeMetrics.lessonsVisiblePercent}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>({activeMetrics.lessonsVisible.toLocaleString()} / {activeMetrics.totalLessons.toLocaleString()})</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#B45309' }}>
-            {activeMetrics.lessonsVisible.toLocaleString()} درساً ظاهراً · {activeMetrics.lessonsHidden.toLocaleString()} درساً مخفياً · {isOct ? '449 درساً ظاهراً جديداً في أكتوبر' : '75 سجلاً حقق المستهدف الأسبوعي'}
+            {activeMetrics.lessonsVisible.toLocaleString()} درساً ظاهراً · {activeMetrics.lessonsHidden.toLocaleString()} درساً مخفياً · {isNov ? '+713 درساً ظاهراً جديداً في نوفمبر' : isOct ? '449 درساً ظاهراً جديداً في أكتوبر' : '75 سجلاً حقق المستهدف الأسبوعي'}
           </div>
         </div>
 
@@ -1167,7 +1187,8 @@ export default function PlatformReportTab({
           SUBTAB: 🔄 مقارنة الأشهر والنمو التراكمي للعام الأكاديمي 2026-2027م
       ══════════════════════════════════════════════════════════════ */}
       {subTab === 'comparison' && (() => {
-        const net = LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet;
+        const net = LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet;
+        const novCum = LMS_MONTHLY_OVERVIEW_COMPARISON.novemberCumulative;
         const octCum = LMS_MONTHLY_OVERVIEW_COMPARISON.octoberCumulative;
         const sep = LMS_MONTHLY_OVERVIEW_COMPARISON.september;
 
@@ -1190,7 +1211,7 @@ export default function PlatformReportTab({
 
                 <div style={{ background: 'rgba(255,255,255,0.1)', padding: '0.4rem 0.8rem', borderRadius: '8px', fontSize: '0.75rem' }}>
                   <span style={{ color: '#94A3B8' }}>حالة الاعتماد: </span>
-                  <strong style={{ color: '#34D399' }}>كلا تقريري سبتمبر وأكتوبر معتمدان رسمياً</strong>
+                  <strong style={{ color: '#34D399' }}>تقارير سبتمبر وأكتوبر ونوفمبر 2026 معتمدة رسمياً</strong>
                 </div>
               </div>
 
@@ -1199,42 +1220,42 @@ export default function PlatformReportTab({
               </p>
             </div>
 
-            {/* Growth KPI Summary */}
+            {/* Growth KPI Summary (November vs October) */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
-              <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #0284C7' }}>
-                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>صافي الدروس المرفوعة (أكتوبر)</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#0284C7', margin: '0.2rem 0' }}>+{net.netTotalLessons.toLocaleString('ar-QA')}</div>
-                <span style={{ fontSize: '0.7rem', color: '#0369A1' }}>نمو استثنائي بمعدل +{net.netTotalLessonsGrowthPercent}%</span>
-              </div>
-
               <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #10B981' }}>
-                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>الدروس الظاهرة الجديدة</span>
+                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>الدروس الظاهرة الجديدة (نوفمبر)</span>
                 <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#059669', margin: '0.2rem 0' }}>+{net.netVisibleLessons.toLocaleString('ar-QA')}</div>
-                <span style={{ fontSize: '0.7rem', color: '#047857' }}>+{net.netVisibleLessonsGrowthPercent}% زيادة في المحتوى المتاح للطلبة</span>
+                <span style={{ fontSize: '0.7rem', color: '#047857' }}>+{net.netVisibleLessonsGrowthPercent}% زيادة (ارتفعت لـ {novCum.visiblePercent}%)</span>
               </div>
 
               <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #8B5CF6' }}>
-                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>التقييمات المنشأة الجديدة</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#7C3AED', margin: '0.2rem 0' }}>+{net.netAssessmentsCreated} تقييماً</div>
-                <span style={{ fontSize: '0.7rem', color: '#6D28D9' }}>إجمالي 287 تقييماً تراكمياً</span>
+                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>التقييمات المسندة (نوفمبر)</span>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#7C3AED', margin: '0.2rem 0' }}>{novCum.assessmentsAssigned} تقييماً</div>
+                <span style={{ fontSize: '0.7rem', color: '#6D28D9' }}>زيادة +{net.netAssessmentsAssigned} عن أكتوبر (من {novCum.assessmentsCreated} منشأ)</span>
+              </div>
+
+              <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #0284C7' }}>
+                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>تحسن نسبة حل الطلبة</span>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#0284C7', margin: '0.2rem 0' }}>+{net.solveRateChange}%</div>
+                <span style={{ fontSize: '0.7rem', color: '#0369A1' }}>ارتفعت إلى {novCum.solveRate}% مقابل {octCum.solveRate}% بأكتوبر</span>
               </div>
 
               <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #F59E0B' }}>
                 <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>تحسن نسبة التصحيح</span>
                 <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#D97706', margin: '0.2rem 0' }}>+{net.gradingRateChange}%</div>
-                <span style={{ fontSize: '0.7rem', color: '#B45309' }}>ارتفعت لـ 81.6% بأكتوبر مقابل 78.7%</span>
+                <span style={{ fontSize: '0.7rem', color: '#B45309' }}>ارتفعت لـ {novCum.gradingRate}% مقابل {octCum.gradingRate}% بأكتوبر</span>
               </div>
 
               <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #EC4899' }}>
-                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>المعلق المنجز (انخفاض)</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#DB2777', margin: '0.2rem 0' }}>{net.pendingChange} تسليماً</div>
-                <span style={{ fontSize: '0.7rem', color: '#BE185D' }}>انخفض من 519 إلى 445 معلقاً</span>
+                <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>انخفاض الدروس المخفية</span>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#DB2777', margin: '0.2rem 0' }}>{net.netHiddenLessons} درساً</div>
+                <span style={{ fontSize: '0.7rem', color: '#BE185D' }}>انخفضت من {octCum.hiddenLessons.toLocaleString('ar-QA')} إلى {novCum.hiddenLessons.toLocaleString('ar-QA')}</span>
               </div>
 
               <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #3B82F6' }}>
                 <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 800 }}>معلمون أتموا 100% تصحيح</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#1D4ED8', margin: '0.2rem 0' }}>11 معلماً</div>
-                <span style={{ fontSize: '0.7rem', color: '#1E40AF' }}>زيادة +6 معلمين عن سبتمبر (5 معلمين)</span>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#1D4ED8', margin: '0.2rem 0' }}>{novCum.teachers100Grading} معلماً</div>
+                <span style={{ fontSize: '0.7rem', color: '#1E40AF' }}>زيادة +{net.teachers100GradingChange} عن أكتوبر ({octCum.teachers100Grading}) وسبتمبر ({sep.teachers100Grading})</span>
               </div>
             </div>
 
@@ -1251,7 +1272,7 @@ export default function PlatformReportTab({
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.72rem', background: '#DCFCE7', color: '#065F46', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>
-                    ✓ شهران معتمدان رسمياً
+                    ✓ 3 أشهر معتمدة رسمياً (سبتمبر، أكتوبر، نوفمبر)
                   </span>
                   <span style={{ fontSize: '0.72rem', background: '#F1F5F9', color: '#475569', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 700 }}>
                     10 أشهر أكاديمية

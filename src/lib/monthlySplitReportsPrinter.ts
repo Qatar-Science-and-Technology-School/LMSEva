@@ -18,6 +18,11 @@ import {
   OCTOBER_GRADE_LEVEL_LMS_STATS,
   OCTOBER_SECTIONS_LMS_STATS,
   OCTOBER_SUBJECTS_LMS_STATS,
+  NOVEMBER_2026_LMS_METRICS,
+  NOVEMBER_2026_LMS_TEACHERS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_SUBJECTS_LMS_STATS,
   LMS_MONTHLY_OVERVIEW_COMPARISON,
   EVALUATION_CRITERIA,
   getPerformanceLevel,
@@ -35,19 +40,21 @@ interface MonthlyPrintOptions {
 
 export function resolveMonthData(monthName: string) {
   const isSep = monthName.includes('سبتمبر') || monthName.includes('09');
-  const isOct = !isSep;
+  const isOct = monthName.includes('أكتوبر') || monthName.includes('اكتوبر') || monthName.includes('10');
+  const isNov = !isSep && !isOct;
 
-  const metrics = isOct ? OCTOBER_2026_LMS_METRICS : SEPTEMBER_2026_LMS_METRICS;
-  const teachersList = isOct ? OCTOBER_2026_LMS_TEACHERS : SEPTEMBER_2026_LMS_TEACHERS;
-  const gradeStats = isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : GRADE_LEVEL_LMS_STATS;
-  const sectionsList = isOct ? OCTOBER_SECTIONS_LMS_STATS : SECTIONS_LMS_STATS;
-  const subjectsList = isOct ? OCTOBER_SUBJECTS_LMS_STATS : SUBJECTS_LMS_STATS;
-  const reportDate = isOct ? '23 أكتوبر 2026' : '27 سبتمبر 2026';
-  const monthLabel = isOct ? 'أكتوبر 2026' : 'سبتمبر 2026';
+  const metrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS;
+  const teachersList = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : NOVEMBER_2026_LMS_TEACHERS;
+  const gradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS;
+  const sectionsList = isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : NOVEMBER_SECTIONS_LMS_STATS;
+  const subjectsList = isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : NOVEMBER_SUBJECTS_LMS_STATS;
+  const reportDate = isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : '6 ديسمبر 2026';
+  const monthLabel = isSep ? 'سبتمبر 2026' : isOct ? 'أكتوبر 2026' : 'نوفمبر 2026';
 
   return {
     isSep,
     isOct,
+    isNov,
     metrics,
     teachersList,
     gradeStats,

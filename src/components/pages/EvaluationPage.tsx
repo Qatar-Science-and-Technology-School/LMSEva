@@ -22,7 +22,9 @@ import {
   ZERO_LESSON_TEACHERS,
   generateSeptember2026Evaluations,
   generateOctober2026Evaluations,
+  generateNovember2026Evaluations,
   OCTOBER_2026_LMS_TEACHERS,
+  NOVEMBER_2026_LMS_TEACHERS,
   isExcludedTeacher,
   isSuperAdmin,
   getRealCurrentMonthName,
@@ -1005,10 +1007,13 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
     setIsSyncingEvals(true);
     setSyncSuccessMsg('');
     try {
-      const activeMonthName = month || 'أكتوبر';
-      const generated = activeMonthName === 'أكتوبر'
-        ? generateOctober2026Evaluations(teachers)
-        : generateSeptember2026Evaluations(teachers);
+      const activeMonthName = month || 'نوفمبر';
+      const generated =
+        activeMonthName === 'نوفمبر'
+          ? generateNovember2026Evaluations(teachers)
+          : activeMonthName === 'أكتوبر'
+          ? generateOctober2026Evaluations(teachers)
+          : generateSeptember2026Evaluations(teachers);
 
       const generatedTeacherIds = new Set(generated.map(g => g.teacherId));
       // Keep evaluations of any teacher not mentioned in the official report as is
@@ -1032,8 +1037,13 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   }
 
   function handleExportActiveReportToExcel() {
-    const activeMonthName = month || 'أكتوبر';
-    const teacherRecords = activeMonthName === 'أكتوبر' ? OCTOBER_2026_LMS_TEACHERS : SEPTEMBER_2026_LMS_TEACHERS;
+    const activeMonthName = month || 'نوفمبر';
+    const teacherRecords =
+      activeMonthName === 'نوفمبر'
+        ? NOVEMBER_2026_LMS_TEACHERS
+        : activeMonthName === 'أكتوبر'
+        ? OCTOBER_2026_LMS_TEACHERS
+        : SEPTEMBER_2026_LMS_TEACHERS;
 
     const rows = teacherRecords.map((t, idx) => ({
       'م': idx + 1,

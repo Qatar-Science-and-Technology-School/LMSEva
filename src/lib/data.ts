@@ -2,8 +2,10 @@ import { SEED_TASKS, SEED_NOTES, SEED_ACHIEVEMENTS } from './seedData';
 import { PD_WORKSHOPS, PD_INDIVIDUAL_RECORDS, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst, type PDAttendee } from './pdData';
 import { generateSeptember2026Evaluations } from './lmsReportSeptember2026';
 import { generateOctober2026Evaluations } from './lmsReportOctober2026';
+import { generateNovember2026Evaluations } from './lmsReportNovember2026';
 export * from './lmsReportSeptember2026';
 export * from './lmsReportOctober2026';
+export * from './lmsReportNovember2026';
 export * from './lmsMonthlyComparison';
 export * from './academicMonthManager';
 export * from './monthlySplitReportsPrinter';
@@ -1391,6 +1393,10 @@ function buildSampleEvaluations():Evaluation[] {
   // Append official October 2026 evaluations for all teachers based on the October 2026 LMS reports
   const oct26Evals = generateOctober2026Evaluations(initialTeachers);
   out.push(...oct26Evals);
+
+  // Append official November 2026 evaluations for all teachers based on the November 2026 LMS reports
+  const nov26Evals = generateNovember2026Evaluations(initialTeachers);
+  out.push(...nov26Evals);
 
   return out;
 }
@@ -3208,6 +3214,20 @@ export const db = {
     if (!hasOct2026) {
       const octEvals = generateOctober2026Evaluations(initialTeachers);
       workingList = [...remapped, ...octEvals];
+      hasRemapped = true;
+    }
+
+    // Auto-merge missing November 2026 official evaluations for all teachers from the certified report
+    const existingNovTeacherIds = new Set(
+      workingList
+        .filter(e => e.academicYear === '2026-2027' && e.month === 'نوفمبر')
+        .map(e => e.teacherId)
+    );
+    const missingNovEvals = generateNovember2026Evaluations(initialTeachers).filter(
+      ev => !existingNovTeacherIds.has(ev.teacherId)
+    );
+    if (missingNovEvals.length > 0) {
+      workingList = [...workingList, ...missingNovEvals];
       hasRemapped = true;
     }
 

@@ -7,6 +7,10 @@ import {
   OCTOBER_GRADE_LEVEL_LMS_STATS,
   OCTOBER_SECTIONS_LMS_STATS,
   OCTOBER_SUBJECTS_LMS_STATS,
+  NOVEMBER_2026_LMS_METRICS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_SUBJECTS_LMS_STATS,
 } from './data';
 
 interface PrintReportOptions {
@@ -14,16 +18,18 @@ interface PrintReportOptions {
   academicYear?: string;
 }
 
-function getDatasets(monthName: string = 'أكتوبر 2026') {
+function getDatasets(monthName: string = 'نوفمبر 2026') {
   const isSep = monthName.includes('سبتمبر') || monthName.includes('09');
-  const isOct = !isSep;
+  const isOct = monthName.includes('أكتوبر') || monthName.includes('اكتوبر') || monthName.includes('10');
+  const isNov = !isSep && !isOct;
   return {
     isOct,
-    metrics: isSep ? SEPTEMBER_2026_LMS_METRICS : OCTOBER_2026_LMS_METRICS,
-    grades: isSep ? GRADE_LEVEL_LMS_STATS : OCTOBER_GRADE_LEVEL_LMS_STATS,
-    sections: isSep ? SECTIONS_LMS_STATS : OCTOBER_SECTIONS_LMS_STATS,
-    subjects: isSep ? SUBJECTS_LMS_STATS : OCTOBER_SUBJECTS_LMS_STATS,
-    reportDate: isSep ? '27 سبتمبر 2026' : (monthName.includes('أكتوبر') ? '23 أكتوبر 2026' : `${monthName}`),
+    isNov,
+    metrics: isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS,
+    grades: isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS,
+    sections: isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : NOVEMBER_SECTIONS_LMS_STATS,
+    subjects: isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : NOVEMBER_SUBJECTS_LMS_STATS,
+    reportDate: isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : '6 ديسمبر 2026',
   };
 }
 

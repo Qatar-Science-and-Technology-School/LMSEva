@@ -24,6 +24,16 @@ import {
   OCTOBER_SUBJECTS_LMS_STATS,
 } from './lmsReportOctober2026';
 
+import {
+  NOVEMBER_2026_LMS_METRICS,
+  NOVEMBER_2026_LMS_TEACHERS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_TOP_10_INDEX_TEACHERS,
+  NOVEMBER_DEPARTMENT_CHAMPIONS_10,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_SUBJECTS_LMS_STATS,
+} from './lmsReportNovember2026';
+
 export interface AcademicMonthDef {
   id: string; // e.g. '2026-10'
   monthNumber: number; // 1-12
@@ -49,28 +59,37 @@ export const ACADEMIC_MONTH_SEQUENCE: AcademicMonthDef[] = [
   { id: '2027-06', monthNumber: 6, year: 2027, nameAr: 'يونيو', label: 'يونيو 2027', academicYear: '2026-2027', sortIndex: 10 },
 ];
 
+// Officially uploaded & certified LMS report months for 2026-2027
+export const CERTIFIED_LMS_MONTH_IDS = new Set(['2026-09', '2026-10', '2026-11']);
+
 /**
- * Returns the current active academic month definition based on real date.
- * If today is in October 2026, returns October 2026.
- * When real date reaches November 2026, returns November 2026, and so forth.
+ * Returns the latest officially certified active academic month definition.
+ * Since November 2026 (covering 1 Nov – 6 Dec 2026) is the latest certified uploaded report,
+ * this returns November 2026 (2026-11) until December end-of-month report is uploaded.
  */
 export function getRealCurrentAcademicMonthDef(date: Date = new Date()): AcademicMonthDef {
   const currentMonthNum = date.getMonth() + 1; // 1-12
   const currentYear = date.getFullYear();
 
-  // Find exact match by year and month
   const found = ACADEMIC_MONTH_SEQUENCE.find(
     (m) => m.year === currentYear && m.monthNumber === currentMonthNum
   );
 
+  // If the real calendar month already has certified uploaded data, return it
+  if (found && CERTIFIED_LMS_MONTH_IDS.has(found.id)) return found;
+
+  // Otherwise return the latest certified month with uploaded LMS reports (November 2026)
+  const latestCertified = [...ACADEMIC_MONTH_SEQUENCE]
+    .reverse()
+    .find((m) => CERTIFIED_LMS_MONTH_IDS.has(m.id));
+  if (latestCertified) return latestCertified;
+
   if (found) return found;
 
-  // Fallback: If date is earlier than August 2026, return August or September
   if (currentYear < 2026 || (currentYear === 2026 && currentMonthNum < 8)) {
     return ACADEMIC_MONTH_SEQUENCE[1]; // September 2026
   }
 
-  // Fallback: If date is beyond June 2027, return June 2027 or latest
   return ACADEMIC_MONTH_SEQUENCE[ACADEMIC_MONTH_SEQUENCE.length - 1];
 }
 
@@ -130,12 +149,12 @@ export function isMonthCertified(monthNameOrLabel: string, date: Date = new Date
 
   if (!targetDef) return false;
 
-  // September and October 2026 are officially uploaded and verified
-  if (targetDef.id === '2026-09' || targetDef.id === '2026-10') {
+  // September, October, and November 2026 are officially uploaded and verified
+  if (CERTIFIED_LMS_MONTH_IDS.has(targetDef.id)) {
     return true;
   }
 
-  // Any month that has passed or is currently ongoing based on real date
+  // Any month up to the latest active certified month
   return targetDef.sortIndex <= currentDef.sortIndex;
 }
 
@@ -187,7 +206,10 @@ export function getDynamicEvaluationMonths(date: Date = new Date()) {
     let badgeText = '';
     let recordCount = 0;
 
-    if (m.id === '2026-10') {
+    if (m.id === '2026-11') {
+      badgeText = isCurrent ? '✓ الشهر المعتمد الحالي (٤٦ معلماً)' : 'معتمد ومكتمل (٤٦ معلماً)';
+      recordCount = 46;
+    } else if (m.id === '2026-10') {
       badgeText = isCurrent ? '✓ الشهر المعتمد الحالي (٤٧ معلماً)' : 'معتمد ومكتمل (٤٧ معلماً)';
       recordCount = 47;
     } else if (m.id === '2026-09') {
@@ -195,10 +217,10 @@ export function getDynamicEvaluationMonths(date: Date = new Date()) {
       recordCount = 52;
     } else if (isCurrent) {
       badgeText = '✓ الشهر المعتمد النشط حالياً';
-      recordCount = 47;
+      recordCount = 46;
     } else if (isPast) {
       badgeText = 'معتمد ومكتمل';
-      recordCount = 47;
+      recordCount = 46;
     } else {
       badgeText = 'مجدول لاحقاً / بانتظار رفع كشوف الشهر';
       recordCount = 0;
@@ -223,7 +245,8 @@ export function getDynamicEvaluationMonths(date: Date = new Date()) {
  */
 export function resolveMonthlyDataset(selectedMonthStr: string) {
   const isSep = selectedMonthStr.includes('سبتمبر') || selectedMonthStr.includes('09');
-  
+  const isOct = selectedMonthStr.includes('أكتوبر') || selectedMonthStr.includes('اكتوبر') || selectedMonthStr.includes('10');
+
   if (isSep) {
     return {
       metrics: SEPTEMBER_2026_LMS_METRICS,
@@ -235,24 +258,43 @@ export function resolveMonthlyDataset(selectedMonthStr: string) {
       deptChampions: DEPARTMENT_CHAMPIONS_10,
       isSeptember: true,
       isOctober: false,
+      isNovember: false,
       monthName: 'سبتمبر',
       reportDate: '27 سبتمبر 2026',
     };
   }
 
-  // Default to October (or current certified cumulative data)
+  if (isOct) {
+    return {
+      metrics: OCTOBER_2026_LMS_METRICS,
+      teachers: OCTOBER_2026_LMS_TEACHERS,
+      sections: OCTOBER_SECTIONS_LMS_STATS,
+      subjects: OCTOBER_SUBJECTS_LMS_STATS,
+      grades: OCTOBER_GRADE_LEVEL_LMS_STATS,
+      top10: OCTOBER_TOP_10_INDEX_TEACHERS,
+      deptChampions: OCTOBER_DEPARTMENT_CHAMPIONS_10,
+      isSeptember: false,
+      isOctober: true,
+      isNovember: false,
+      monthName: 'أكتوبر',
+      reportDate: '23 أكتوبر 2026',
+    };
+  }
+
+  // Default to November 2026 (latest certified official LMS report)
   return {
-    metrics: OCTOBER_2026_LMS_METRICS,
-    teachers: OCTOBER_2026_LMS_TEACHERS,
-    sections: OCTOBER_SECTIONS_LMS_STATS,
-    subjects: OCTOBER_SUBJECTS_LMS_STATS,
-    grades: OCTOBER_GRADE_LEVEL_LMS_STATS,
-    top10: OCTOBER_TOP_10_INDEX_TEACHERS,
-    deptChampions: OCTOBER_DEPARTMENT_CHAMPIONS_10,
+    metrics: NOVEMBER_2026_LMS_METRICS,
+    teachers: NOVEMBER_2026_LMS_TEACHERS,
+    sections: NOVEMBER_SECTIONS_LMS_STATS,
+    subjects: NOVEMBER_SUBJECTS_LMS_STATS,
+    grades: NOVEMBER_GRADE_LEVEL_LMS_STATS,
+    top10: NOVEMBER_TOP_10_INDEX_TEACHERS,
+    deptChampions: NOVEMBER_DEPARTMENT_CHAMPIONS_10,
     isSeptember: false,
-    isOctober: true,
-    monthName: 'أكتوبر',
-    reportDate: '23 أكتوبر 2026',
+    isOctober: false,
+    isNovember: true,
+    monthName: 'نوفمبر',
+    reportDate: '6 ديسمبر 2026',
   };
 }
 

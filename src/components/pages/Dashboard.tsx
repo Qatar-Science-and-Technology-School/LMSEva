@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { db, MONTHS, ACADEMIC_YEARS, getPerformanceLevel, getDeptName, getUserDeptIds, getUserDeptLabel, getMonthlyDepartmentHonorees, isExcludedTeacher, SCHOOL_NAME } from '@/lib/data';
+import { db, MONTHS, ACADEMIC_YEARS, getPerformanceLevel, getDeptName, getUserDeptIds, getUserDeptLabel, getMonthlyDepartmentHonorees, isExcludedTeacher, SCHOOL_NAME, NOVEMBER_2026_LMS_METRICS } from '@/lib/data';
 import type { User, Teacher, Evaluation, Department, ModelLessonEvaluation, Achievement, DailyTask, ElearningSms } from '@/lib/data';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { loadOperationalPlan, OperationalPlanState } from '@/lib/operationalPlanData';
@@ -436,7 +436,7 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
           { label: 'الكادر الأكاديمي النشط', value: `${activeTeachers.length} كادر`, sub: `${departments.length} أقسام أكاديمية وإدارية`, icon: '👨‍🏫', color: '#0F2044', borderTop: '#0F2044', page: 'teachers' },
           { label: 'الخطة الإجرائية الرقمية', value: `${opPlanMetrics.rate}% إنجاز`, sub: `${opPlanMetrics.done} إجراء منفذ من ${opPlanMetrics.total}`, icon: '🎯', color: '#10B981', borderTop: '#10B981', page: 'operational_plan' },
           { label: 'تقييمات نظام قطر للتعليم', value: `${avgScore}%`, sub: `إجمالي التقييمات: ${filtered.length}`, icon: '📝', color: '#0096C7', borderTop: '#0096C7', page: 'evaluation' },
-          { label: 'تحليل الشعب والمواد', value: '19 شعبة / 18 مادة', sub: 'نسبة الحل 66.7% | 2,440 تسليماً', icon: '🏫', color: '#0284C7', borderTop: '#0284C7', page: 'class_analysis' },
+          { label: 'تحليل الشعب والمواد', value: `${NOVEMBER_2026_LMS_METRICS.totalSections} شعبة / ${NOVEMBER_2026_LMS_METRICS.totalSubjects} مادة`, sub: `نسبة الحل ${NOVEMBER_2026_LMS_METRICS.weightedSolveRate}% | ${NOVEMBER_2026_LMS_METRICS.totalSubmissions.toLocaleString('en-US')} تسليماً`, icon: '🏫', color: '#0284C7', borderTop: '#0284C7', page: 'class_analysis' },
           { label: 'حصص التعليم الإلكتروني', value: `${filteredModelLessons.length} حصة`, sub: `متوسط التقييم: ${modelLessonAvg} / 10`, icon: '💻', color: '#4338CA', borderTop: '#4338CA', page: 'model_lessons' },
           { label: 'التطوير المهني و MEEE', value: `${yearWorkshops.length} ورشة`, sub: `${Math.round(yearWorkshops.reduce((s, w) => s + (parseFloat(w.hours) || 0), 0) * 10) / 10} ساعة | ${yearIndividualPD.length} فردي | ${yearMeeeCertified} MEEE`, icon: '🎓', color: '#7C3AED', borderTop: '#7C3AED', page: 'professional_development' },
           { label: 'المتميزون والمكرمون', value: `${takreemHonorees.data.length} مكرمين`, sub: `لوحة شرف شهر ${takreemHonorees.month}`, icon: '🏆', color: '#D97706', borderTop: '#D97706', page: 'takreem' },

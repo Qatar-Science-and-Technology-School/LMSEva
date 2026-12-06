@@ -17,6 +17,9 @@ import {
   OCTOBER_SECTIONS_LMS_STATS,
   OCTOBER_GRADE_LEVEL_LMS_STATS,
   OCTOBER_2026_LMS_METRICS,
+  NOVEMBER_SECTIONS_LMS_STATS,
+  NOVEMBER_GRADE_LEVEL_LMS_STATS,
+  NOVEMBER_2026_LMS_METRICS,
   LMS_MONTHLY_OVERVIEW_COMPARISON,
   LMS_SECTIONS_MONTHLY_COMPARISON,
   LMS_GRADES_MONTHLY_COMPARISON,
@@ -1270,9 +1273,24 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           TAB 4: 🏫 الشعب والمواد الدراسية (Class & Subject LMS Analysis)
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'class_subject' && (() => {
-        const activeGradeStats = lmsAnalysisMonth === 'أكتوبر' ? OCTOBER_GRADE_LEVEL_LMS_STATS : GRADE_LEVEL_LMS_STATS;
-        const activeSectionsStats = lmsAnalysisMonth === 'أكتوبر' ? OCTOBER_SECTIONS_LMS_STATS : SECTIONS_LMS_STATS;
-        const activeMetrics = lmsAnalysisMonth === 'أكتوبر' ? OCTOBER_2026_LMS_METRICS : SEPTEMBER_2026_LMS_METRICS;
+        const activeGradeStats =
+          lmsAnalysisMonth === 'سبتمبر'
+            ? GRADE_LEVEL_LMS_STATS
+            : lmsAnalysisMonth === 'أكتوبر'
+            ? OCTOBER_GRADE_LEVEL_LMS_STATS
+            : NOVEMBER_GRADE_LEVEL_LMS_STATS;
+        const activeSectionsStats =
+          lmsAnalysisMonth === 'سبتمبر'
+            ? SECTIONS_LMS_STATS
+            : lmsAnalysisMonth === 'أكتوبر'
+            ? OCTOBER_SECTIONS_LMS_STATS
+            : NOVEMBER_SECTIONS_LMS_STATS;
+        const activeMetrics =
+          lmsAnalysisMonth === 'سبتمبر'
+            ? SEPTEMBER_2026_LMS_METRICS
+            : lmsAnalysisMonth === 'أكتوبر'
+            ? OCTOBER_2026_LMS_METRICS
+            : NOVEMBER_2026_LMS_METRICS;
 
         return (
           <div>
@@ -1353,29 +1371,29 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                 {lmsAnalysisMonth === 'مقارنة' ? (
                   <>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>صافي الدروس المضافة بأكتوبر</span>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#38BDF8' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.netTotalLessons.toLocaleString('ar-QA')}</span>
-                      <span style={{ fontSize: '0.62rem', color: '#BAE6FD', display: 'block', marginTop: '2px' }}>نمو +{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.netTotalLessonsGrowthPercent}%</span>
+                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>دروس ظاهرة جديدة بنوفمبر</span>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#34D399' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.netVisibleLessons.toLocaleString('ar-QA')}</span>
+                      <span style={{ fontSize: '0.62rem', color: '#A7F3D0', display: 'block', marginTop: '2px' }}>زيادة +{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.netVisibleLessonsGrowthPercent}% (إجمالي 1,958)</span>
                     </div>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>دروس ظاهرة جديدة بأكتوبر</span>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#34D399' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.netVisibleLessons.toLocaleString('ar-QA')}</span>
-                      <span style={{ fontSize: '0.62rem', color: '#A7F3D0', display: 'block', marginTop: '2px' }}>زيادة +{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.netVisibleLessonsGrowthPercent}%</span>
+                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>التقييمات المسندة (نوفمبر)</span>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#FBBF24' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.netAssessmentsAssigned} تقييماً</span>
+                      <span style={{ fontSize: '0.62rem', color: '#FDE68A', display: 'block', marginTop: '2px' }}>إجمالي 447 مسنداً من 485</span>
                     </div>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>تقييمات منشأة جديدة</span>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#FBBF24' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.netAssessmentsCreated} تقييماً</span>
-                      <span style={{ fontSize: '0.62rem', color: '#FDE68A', display: 'block', marginTop: '2px' }}>إجمالي 287 تراكمي</span>
+                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>تحسن نسبة حل الطلبة</span>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#38BDF8' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.solveRateChange}%</span>
+                      <span style={{ fontSize: '0.62rem', color: '#BAE6FD', display: 'block', marginTop: '2px' }}>ارتفعت إلى 64.7%</span>
                     </div>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
                       <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>تحسن نسبة التصحيح</span>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#A78BFA' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.gradingRateChange}%</span>
-                      <span style={{ fontSize: '0.62rem', color: '#DDD6FE', display: 'block', marginTop: '2px' }}>ارتفعت إلى 81.6%</span>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#A78BFA' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.gradingRateChange}%</span>
+                      <span style={{ fontSize: '0.62rem', color: '#DDD6FE', display: 'block', marginTop: '2px' }}>ارتفعت إلى 83.3%</span>
                     </div>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>المعلق المنجز (انخفاض)</span>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#38BDF8' }}>{LMS_MONTHLY_OVERVIEW_COMPARISON.octoberNet.pendingChange} معلقاً</span>
-                      <span style={{ fontSize: '0.62rem', color: '#BAE6FD', display: 'block', marginTop: '2px' }}>انخفض إلى 445 معلقاً</span>
+                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>التسليمات المصححة الجديدة</span>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#38BDF8' }}>+{LMS_MONTHLY_OVERVIEW_COMPARISON.novemberNet.netGradedSubmissions.toLocaleString('ar-QA')}</span>
+                      <span style={{ fontSize: '0.62rem', color: '#BAE6FD', display: 'block', marginTop: '2px' }}>من إجمالي 4,782 تسليماً</span>
                     </div>
                   </>
                 ) : (
