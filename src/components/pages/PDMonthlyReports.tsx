@@ -70,7 +70,8 @@ export function MonthlyWorkshopsReport({
       'عدد الحضور': w.attendanceCount || (w.attendees ? w.attendees.length : 0),
       'التصنيف': w.category,
       'الحالة': w.status,
-      'الأهداف والمخرجات': w.procedure || w.objectives || ''
+      'ملخص الورشة (بالعربية)': w.summaryAr || w.procedure || w.objectives || '',
+      'Workshop Summary (English)': w.summaryEn || ''
     }));
 
     const ws = XLSX.utils.json_to_sheet(data);
@@ -402,6 +403,11 @@ export function MonthlyWorkshopsReport({
                         {(w.titleEn || w.nameEn) && (
                           <div style={{ fontSize: '0.72rem', color: '#64748B', direction: 'ltr', textAlign: 'right', fontStyle: 'italic' }}>
                             {w.titleEn || w.nameEn}
+                          </div>
+                        )}
+                        {(w.summaryAr || w.objectives) && (
+                          <div style={{ fontSize: '0.72rem', color: '#334155', marginTop: '3px', lineHeight: 1.4 }}>
+                            {w.summaryAr || w.objectives}
                           </div>
                         )}
                         <div style={{ fontSize: '0.7rem', color: '#0284C7', fontWeight: 700, marginTop: '2px' }}>

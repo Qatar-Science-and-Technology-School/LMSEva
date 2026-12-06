@@ -1419,9 +1419,10 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
     // 6. Professional Development (Live Year-Scoped)
     if (reportType === 'pd_workshops' || reportType === 'pd_individual') {
       const wHours = yearWorkshops.reduce((s, w) => s + (Number(w.hours) || 1), 0);
+      const totalAttendance = yearWorkshops.reduce((s, w) => s + (w.attendanceCount || w.attendees?.length || 0), 0);
       const meeeCert = yearMeee.filter(r => r.status === 'حصل على الشهادة').length;
       return [
-        { label: 'ورش العمل الجماعية', value: `${yearWorkshops.length} ورشة`, color: '#0F2044', sub: 'تمكين رقمي وتربوي' },
+        { label: 'ورش العمل الجماعية', value: `${yearWorkshops.length} ورشة`, color: '#0F2044', sub: totalAttendance > 0 ? `${totalAttendance} حضور موثق` : 'تمكين رقمي وتربوي' },
         { label: 'جلسات التدريب الفردي', value: `${yearIndividualPD.length} جلسة`, color: '#0284C7', sub: 'دعم تقني وتطبيقي' },
         { label: 'إجمالي ساعات التدريب', value: `${wHours || 31} ساعة`, color: '#D97706', sub: 'ساعات تدريبية موثقة' },
         { label: 'الحاصلون على MEEE', value: `${meeeCert} معلماً`, color: '#10B981', sub: 'معلم مايكروسوفت الخبير' },
@@ -1708,10 +1709,15 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       sheetName = 'ورش_التطوير_المهني';
       rows = yearWorkshops.map((w: any, i: number) => ({
         '#': i + 1,
-        'عنوان الورشة': w.titleAr || w.title || '-',
+        'عنوان الورشة (بالعربية)': w.titleAr || w.title || '-',
+        'Workshop Name (English)': w.titleEn || w.nameEn || '-',
+        'ملخص الورشة': w.summaryAr || w.objectives || w.procedure || '-',
+        'Workshop Summary (EN)': w.summaryEn || '-',
         'الفئة المستهدفة': w.targetAudience || w.audience || 'كافة المعلمين',
+        'عدد الحضور': w.attendanceCount || w.attendees?.length || 0,
         'التاريخ': w.date || '-',
-        'الساعات': w.hours || 2,
+        'الشهر': w.month || '-',
+        'الساعات': w.hours || 1,
         'المدرب': w.trainerName || w.facilitatorName || w.trainer || '-',
         'المقر': w.venue || '-',
         'الحالة': w.status || 'منفذة',
@@ -2723,20 +2729,40 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           {/* 14. PROFESSIONAL DEVELOPMENT: WORKSHOPS */}
           {reportType === 'pd_workshops' && (
             <ReportTable
-              headers={['#', 'عنوان الورشة التدريبية', 'المستهدفون', 'التاريخ والمدة', 'ساعات التدريب', 'المقدم والمدرب', 'المقر', 'الحالة والتوثيق']}
+              headers={['#', 'عنوان الورشة التدريبية وملخصها', 'المستهدفون والحضور', 'التاريخ والمدة', 'ساعات التدريب', 'المقدم والمدرب', 'المقر', 'الحالة والتوثيق']}
               emptyMsg="لا توجد ورش تدريبية مسجلة."
-              rows={(yearWorkshops.length > 0 ? yearWorkshops : workshops).map((w: any, idx: number) => [
-                <span style={{ fontWeight: 700 }}>{idx + 1}</span>,
-                <span style={{ fontWeight: 800, color: '#0F2044', textAlign: 'right', display: 'block' }}>{w.titleAr || w.title || w.nameAr}</span>,
-                <span>{w.targetAudience || w.audience || 'معلمو الأقسام الأكاديمية'}</span>,
-                <span>{w.date || 'سبتمبر 2026'}</span>,
-                <span style={{ fontWeight: 800, color: '#0284C7' }}>{w.hours || 2} ساعات</span>,
-                <span style={{ fontWeight: 700 }}>{w.trainerName || w.facilitatorName || w.trainer || 'م. أحمد طبيشات'}</span>,
-                <span style={{ fontSize: '0.72rem', color: '#475569' }}>{w.venue || 'قاعة التدريب الذكية'}</span>,
-                <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>
-                  {w.status || 'منفذة وموثقة'}
-                </span>,
-              ])}
+              rows={(yearWorkshops.length > 0 ? yearWorkshops : workshops).map((w: any, idx: number) => {
+                const attCount = w.attendanceCount || w.attendees?.length || 0;
+                return [
+                  <span style={{ fontWeight: 700 }}>{idx + 1}</span>,
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 800, color: '#0F2044' }}>{w.titleAr || w.title || w.nameAr}</div>
+                    {(w.titleEn || w.nameEn) && (
+                      <div style={{ fontSize: '0.68rem', color: '#64748B', fontStyle: 'italic', direction: 'ltr', textAlign: 'right' }}>
+                        {w.titleEn || w.nameEn}
+                      </div>
+                    )}
+                    {(w.summaryAr || w.objectives) && (
+                      <div style={{ fontSize: '0.7rem', color: '#334155', marginTop: '2px' }}>
+                        {w.summaryAr || w.objectives}
+                      </div>
+                    )}
+                  </div>,
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{w.targetAudience || w.audience || 'معلمو الأقسام الأكاديمية'}</div>
+                    {attCount > 0 && (
+                      <div style={{ fontSize: '0.68rem', color: '#065F46', fontWeight: 800 }}>👥 {attCount} معلماً</div>
+                    )}
+                  </div>,
+                  <span>{w.date || 'سبتمبر 2026'}</span>,
+                  <span style={{ fontWeight: 800, color: '#0284C7' }}>{w.hours || 1} ساعة</span>,
+                  <span style={{ fontWeight: 700 }}>{w.trainerName || w.facilitatorName || w.trainer || 'م. أحمد طبيشات'}</span>,
+                  <span style={{ fontSize: '0.72rem', color: '#475569' }}>{w.venue || 'قاعة التدريب الذكية'}</span>,
+                  <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>
+                    {w.status || 'منفذة وموثقة'}
+                  </span>,
+                ];
+              })}
             />
           )}
 

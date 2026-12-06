@@ -26,6 +26,8 @@ export interface Workshop {
   durationHours?: number;
   venue: string;
   category: string;
+  summaryAr?: string;
+  summaryEn?: string;
   objectives?: string;
   keyPoints?: string;
   recommendations?: string;

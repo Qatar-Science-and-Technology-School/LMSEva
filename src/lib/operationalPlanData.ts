@@ -188,7 +188,11 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
       const venueInfo = w.venue ? `المقر: ${w.venue}` : '';
       const trainerInfo = w.trainerName || w.facilitatorName ? `تقديم: ${w.trainerName || w.facilitatorName}` : '';
-      const notes = [venueInfo, trainerInfo, w.notes || ''].filter(Boolean).join(' | ');
+      const hoursInfo = w.hours ? `المدة: ${w.hours} ساعة` : '';
+      const attCount = w.attendanceCount || (Array.isArray(w.attendees) ? w.attendees.length : 0);
+      const attendanceInfo = attCount > 0 ? `الحضور: ${attCount} معلماً` : '';
+      const summaryInfo = w.summaryAr || w.objectives || w.notes || '';
+      const notes = [summaryInfo, hoursInfo, attendanceInfo, venueInfo, trainerInfo].filter(Boolean).join(' | ');
 
       items.push({
         id: `act_${sourceId}`,

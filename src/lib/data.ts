@@ -1,5 +1,5 @@
 import { SEED_TASKS, SEED_NOTES, SEED_ACHIEVEMENTS } from './seedData';
-import { PD_WORKSHOPS, PD_INDIVIDUAL_RECORDS, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from './pdData';
+import { PD_WORKSHOPS, PD_INDIVIDUAL_RECORDS, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst, type PDAttendee } from './pdData';
 import { generateSeptember2026Evaluations } from './lmsReportSeptember2026';
 import { generateOctober2026Evaluations } from './lmsReportOctober2026';
 export * from './lmsReportSeptember2026';
@@ -1700,6 +1700,20 @@ export const initialElearningSms: ElearningSms[] = [
   }
 ];
 
+export function buildAllSchoolTeachersAttendees(dateStr: string): PDAttendee[] {
+  return initialTeachers
+    .filter(t => !isExcludedTeacher(t) && t.status !== 'inactive')
+    .map(t => ({
+      id: `att-${t.id}`,
+      teacherId: t.id,
+      name: t.nameAr,
+      department: getDeptName(t.departmentId, initialDepartments),
+      jobTitle: t.jobCategory || t.subject || 'معلم',
+      signatureStatus: 'تم التوقيع' as const,
+      signatureDate: dateStr,
+    }));
+}
+
 export const SEED_WORKSHOPS_2627: any[] = [
   {
     id: 'PD-2627-W01',
@@ -1926,7 +1940,145 @@ export const SEED_WORKSHOPS_2627: any[] = [
     evidenceStatus: 'مخطط',
     createdAt: '2026-09-15',
     updatedAt: '2026-09-15'
-  }
+  },
+  // ── الورش التدريبية المعتمدة – قسم التعليم الإلكتروني (سبتمبر وأكتوبر 2026-2027) لجميع معلمي المدرسة ──
+  ...([
+    {
+      id: 'PD-2627-W09',
+      workshopNumber: 9,
+      titleAr: 'ورشة استخدام الذكاء الاصطناعي لدعم التعليم والتعلم',
+      titleEn: 'Using Artificial Intelligence to Support Teaching and Learning',
+      summaryAr: 'توظيف أدوات الذكاء الاصطناعي في إعداد الدروس وتصميم الأنشطة وتقديم دعم يناسب احتياجات كل طالب.',
+      summaryEn: "Using AI tools to prepare lessons, design activities and provide support tailored to each student's needs.",
+      date: '2026-09-10',
+      month: 'سبتمبر',
+      category: 'الذكاء الاصطناعي',
+      keyPoints: '• إعداد الدروس وتوليد الأفكار التربوية باستخدام أدوات الذكاء الاصطناعي\n• تصميم الأنشطة التفاعلية والتمايزية وفق احتياجات الطلبة\n• توظيف الدعم الفردي الذكي لرفع نواتج التعلم',
+      recommendations: '• توظيف أدوات الذكاء الاصطناعي المعتمدة في تحضير الدروس وتصميم الأنشطة الصفية\n• مراجعة المخرجات تربوياً ولغوياً قبل تقديمها للطلبة',
+    },
+    {
+      id: 'PD-2627-W10',
+      workshopNumber: 10,
+      titleAr: 'ورشة تطوير أدوات تقييم رقمية – ClassPoint',
+      titleEn: 'Developing Digital Assessment Tools – ClassPoint',
+      summaryAr: 'إضافة أسئلة وأنشطة تفاعلية إلى عروض PowerPoint لقياس فهم الطلبة أثناء الحصة.',
+      summaryEn: "Adding interactive questions and activities to PowerPoint presentations to check students' understanding during class.",
+      date: '2026-09-16',
+      month: 'سبتمبر',
+      category: 'أدوات التقييم الرقمية',
+      keyPoints: '• تثبيت وتفعيل إضافة ClassPoint داخل عروض PowerPoint\n• تصميم أسئلة تفاعلية (اختيار من متعدد، سحابة كلمات، إجابات قصيرة، رسم)\n• قياس فهم الطلبة لحظياً وتحفيزهم بالنجوم ولوحة الصدارة',
+      recommendations: '• دمج سؤالين تفاعليين على الأقل عبر ClassPoint في عروض الحصص اليومية\n• تحليل استجابات الطلبة لتقديم تغذية راجعة فورية أثناء الحصة',
+    },
+    {
+      id: 'PD-2627-W11',
+      workshopNumber: 11,
+      titleAr: 'ورشة تطوير أدوات تقييم رقمية – Edpuzzle',
+      titleEn: 'Developing Digital Assessment Tools – Edpuzzle',
+      summaryAr: 'تحويل مقاطع الفيديو إلى دروس تفاعلية فيها أسئلة، مع متابعة تقدّم الطلبة وتحليل إجاباتهم.',
+      summaryEn: 'Turning videos into interactive lessons with embedded questions, while tracking student progress and analyzing their answers.',
+      date: '2026-09-23',
+      month: 'سبتمبر',
+      category: 'أدوات التقييم الرقمية',
+      keyPoints: '• قص وتخصيص مقاطع الفيديو التعليمية وإدراج أسئلة وملاحظات صوتية\n• ربط دروس Edpuzzle بالفصول الدراسية ومنع تخطي الفيديو\n• متابعة نسب إنجاز الطلبة وتحليل إجاباتهم لرصد الفجوات التعليمية',
+      recommendations: '• توظيف دروس الفيديو التفاعلي عبر Edpuzzle في التعلم المقلوب والأنشطة الإثرائية\n• استثمار تقارير الأداء لمعالجة نقاط الضعف لدى الطلبة',
+    },
+    {
+      id: 'PD-2627-W12',
+      workshopNumber: 12,
+      titleAr: 'ورشة تنفيذ دروس رقمية تفاعلية',
+      titleEn: 'Delivering Interactive Digital Lessons',
+      summaryAr: 'تخطيط الدروس الرقمية وتنفيذها بالمنصات والأدوات المعتمدة لزيادة مشاركة الطلبة.',
+      summaryEn: 'Planning and delivering digital lessons with approved platforms and tools to increase student engagement.',
+      date: '2026-09-30',
+      month: 'سبتمبر',
+      category: 'الدروس الرقمية التفاعلية',
+      keyPoints: '• معايير التخطيط الفعّال للدروس الرقمية التفاعلية وربطها بنواتج التعلم\n• دمج المنصات المعتمدة (نظام قطر للتعليم، Teams، الأدوات التفاعلية) في مراحل الحصة\n• استراتيجيات رفع تفاعل الطلبة وتنويع الأنشطة الرقمية الصفية',
+      recommendations: '• تضمين عناصر تفاعلية واضحة في كل درس رقمي مرفوع على نظام قطر للتعليم\n• تبادل نماذج الدروس الرقمية المتميزة بين معلمي الأقسام الأكاديمية',
+    },
+    {
+      id: 'PD-2627-W13',
+      workshopNumber: 13,
+      titleAr: 'برنامج «إدارة وحماية البيانات الشخصية» للمعلمين',
+      titleEn: 'Personal Data Management and Protection Program for Teachers',
+      summaryAr: 'التعرّف على الطرق الآمنة لجمع بيانات الطلبة وحفظها ومشاركتها، بما يتوافق مع التشريعات المعمول بها في دولة قطر.',
+      summaryEn: 'Learning safe ways to collect, store and share student data in line with the legislation in force in the State of Qatar.',
+      date: '2026-10-07',
+      month: 'أكتوبر',
+      category: 'حماية البيانات والأمن الرقمي',
+      keyPoints: '• مبادئ وتشريعات حماية خصوصية البيانات الشخصية المعمول بها في دولة قطر\n• الضوابط الآمنة لجمع وتخزين ومشاركة بيانات الطلبة والملفات الأكاديمية\n• تجنب المخاطر الرقمية واستخدام المنصات الرسمية المعتمدة فقط لحفظ السجلات',
+      recommendations: '• الالتزام الكامل بحفظ ومشاركة بيانات الطلبة عبر القنوات الوزارية والمدرسية المعتمدة\n• عدم مشاركة أي بيانات شخصية للطلبة في أدوات خارجية غير مصرح بها',
+    },
+    {
+      id: 'PD-2627-W14',
+      workshopNumber: 14,
+      titleAr: 'ورشة المواطنة والكفايات الرقمية',
+      titleEn: 'Digital Citizenship and Digital Competencies',
+      summaryAr: 'تعزيز الاستخدام الآمن والمسؤول والأخلاقي للتقنية، وتنمية الكفايات الرقمية لدى المعلمين والطلبة.',
+      summaryEn: 'Promoting safe, responsible and ethical use of technology, and developing the digital competencies of teachers and students.',
+      date: '2026-10-14',
+      month: 'أكتوبر',
+      category: 'المواطنة والكفايات الرقمية',
+      keyPoints: '• محاور المواطنة الرقمية والأمن السيبراني والأخلاقيات الرقمية في البيئة المدرسية\n• إطار الكفايات الرقمية للمعلمين والطلبة وسبل تنميتها داخل الحصص\n• حماية الهوية الرقمية واحترام الملكية الفكرية والتعامل المسؤول مع المحتوى الإلكتروني',
+      recommendations: '• دمج قيم المواطنة الرقمية في المواقف التعليمية اليومية للطلبة\n• توجيه الطلبة نحو الاستخدام الآمن والأخلاقي للمصادر الرقمية والإنترنت',
+    },
+    {
+      id: 'PD-2627-W15',
+      workshopNumber: 15,
+      titleAr: 'ورشة السبورة التفاعلية',
+      titleEn: 'Interactive Whiteboard Workshop',
+      summaryAr: 'تدريب عملي على تشغيل السبورة التفاعلية وأدواتها واستخدامها في عرض المحتوى وإشراك الطلبة.',
+      summaryEn: 'Hands-on training in operating the interactive whiteboard and its tools to present content and engage students.',
+      date: '2026-10-21',
+      month: 'أكتوبر',
+      category: 'السبورة التفاعلية',
+      keyPoints: '• التشغيل العملي للسبورة التفاعلية وأدوات الكتابة والتعليق وحفظ الشروحات\n• عرض الوسائط والمحاكاة العلمية وإشراك الطلبة مباشرة على السبورة\n• ربط السبورة التفاعلية بالمنصات الرقمية ومشاركة مخرجات الحصة مع الطلبة',
+      recommendations: '• التوظيف العملي المستمر لأدوات السبورة التفاعلية في شرح الدروس والأنشطة الصفية\n• مشاركة ملاحظات السبورة الرقمية مع الطلبة عبر نظام قطر للتعليم بعد الحصة',
+    },
+    {
+      id: 'PD-2627-W16',
+      workshopNumber: 16,
+      titleAr: 'سياسة دمج الذكاء الاصطناعي في التعليم (ED-P01)',
+      titleEn: 'AI Integration in Education Policy (ED-P01)',
+      summaryAr: 'التعريف بمبادئ السياسة الوزارية ومحاورها، وبضوابط الاستخدام المسؤول للذكاء الاصطناعي للمعلمين والطلبة.',
+      summaryEn: "Introducing the Ministry policy's principles and pillars, and the rules for responsible AI use by teachers and students.",
+      date: '2026-10-28',
+      month: 'أكتوبر',
+      category: 'الذكاء الاصطناعي',
+      keyPoints: '• استعراض مبادئ ومحاور السياسة الوزارية لدمج الذكاء الاصطناعي في التعليم (ED-P01)\n• ضوابط الاستخدام المسؤول والأخلاقي للذكاء الاصطناعي للمعلمين والطلبة\n• ضمان النزاهة الأكاديمية وخصوصية البيانات والتحقق البشري من المخرجات',
+      recommendations: '• الالتزام بضوابط السياسة الوزارية (ED-P01) في جميع التطبيقات الصفية للذكاء الاصطناعي\n• توعية الطلبة بحدود الاستخدام المسؤول والأخلاقي لأدوات الذكاء الاصطناعي في المهام المدرسية',
+    },
+  ].map(item => {
+    const attendees = buildAllSchoolTeachersAttendees(item.date);
+    return {
+      ...item,
+      academicYear: '2026-2027',
+      facilitatorName: 'أحمد طبيشات',
+      trainerName: 'أحمد طبيشات',
+      organizerType: 'تطوير مهني داخل المدرسة',
+      organizerName: 'قسم التعليم الإلكتروني',
+      organizedBy: 'قسم التعليم الإلكتروني',
+      trainingMode: 'ورشة عمل تدريبية',
+      deliveryMethod: 'حضوري',
+      targetAudience: 'جميع المعلمين',
+      procedure: item.summaryAr,
+      objectives: item.summaryAr,
+      description: item.summaryAr,
+      executionLevel: 'تم',
+      status: 'موثق',
+      hours: '1',
+      durationHours: 1,
+      venue: 'المسرح المدرسي / قاعة التدريب',
+      attendanceCount: attendees.length,
+      attendees,
+      followUpNotes: `تم تنفيذ الورشة لجميع معلمي المدرسة (${attendees.length} معلماً) خلال شهر ${item.month} 2026م وتوثيق كشوف الحضور والتقييم`,
+      notes: `${item.summaryAr} | الفئة المستهدفة: جميع معلمي المدرسة (${attendees.length} معلماً)`,
+      reportAvailable: true,
+      attendanceAvailable: true,
+      evidenceStatus: 'موثق',
+      createdAt: item.date,
+      updatedAt: item.date,
+    };
+  }))
 ];
 
 export const SEED_INDIVIDUAL_2627_RECORDS: any[] = [
@@ -3210,9 +3362,34 @@ export const db = {
     const deletedIds = getDeletedIds(COLLECTIONS.workshops);
     const existingIds = new Set(existing.map((w: any) => w.id));
     const allSeeds = [...SEED_WORKSHOPS_2627, ...(typeof PD_WORKSHOPS !== 'undefined' ? PD_WORKSHOPS : [])];
+    const seedById = new Map<string, any>(allSeeds.map((s: any) => [String(s.id), s]));
     const missing = allSeeds.filter((w: any) => !existingIds.has(w.id) && !deletedIds.has(String(w.id)));
-    if (missing.length > 0) {
-      const merged: any[] = sortWorkshopsNewestFirst([...existing, ...missing]);
+
+    let hasUpgraded = false;
+    const upgradedExisting = existing.map((w: any) => {
+      const seed = seedById.get(String(w.id));
+      let next = w;
+      if (seed && Array.isArray(seed.attendees) && seed.attendees.length > 0) {
+        const curAttendees = Array.isArray(w.attendees) ? w.attendees.filter((a: any) => !isExcludedTeacher(a)) : [];
+        if (curAttendees.length < seed.attendees.length || !w.summaryAr || !w.summaryEn) {
+          hasUpgraded = true;
+          next = {
+            ...seed,
+            ...w,
+            summaryAr: w.summaryAr || seed.summaryAr,
+            summaryEn: w.summaryEn || seed.summaryEn,
+            objectives: w.objectives || seed.objectives,
+            procedure: w.procedure || seed.procedure,
+            attendees: curAttendees.length >= seed.attendees.length ? curAttendees : seed.attendees,
+            attendanceCount: curAttendees.length >= seed.attendees.length ? curAttendees.length : seed.attendees.length,
+          };
+        }
+      }
+      return next;
+    });
+
+    if (missing.length > 0 || hasUpgraded) {
+      const merged: any[] = sortWorkshopsNewestFirst([...upgradedExisting, ...missing]);
       try {
         await saveCollection(COLLECTIONS.workshops, merged);
       } catch (e) {
@@ -3220,7 +3397,7 @@ export const db = {
       }
       return merged;
     }
-    const result = existing.length > 0 ? existing : allSeeds.filter((w: any) => !deletedIds.has(String(w.id)));
+    const result = upgradedExisting.length > 0 ? upgradedExisting : allSeeds.filter((w: any) => !deletedIds.has(String(w.id)));
     return sortWorkshopsNewestFirst(result);
   },
   saveWorkshops: async (w: any[]): Promise<void> => {

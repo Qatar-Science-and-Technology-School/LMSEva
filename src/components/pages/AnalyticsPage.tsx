@@ -379,6 +379,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
 
     const totalWorkshops = yearWorkshops.length;
     const workshopHours = yearWorkshops.reduce((sum, w) => sum + (Number(w.hours) || 1), 0);
+    const totalWorkshopAttendance = yearWorkshops.reduce((sum, w) => sum + (w.attendanceCount || w.attendees?.length || 0), 0);
     const individualCount = yearIndividual.length;
     const individualHours = Math.round(
       yearIndividual.reduce((sum, r) => sum + (Number(r.durationMinutes) || 45), 0) / 60
@@ -415,6 +416,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     return {
       totalWorkshops,
       workshopHours,
+      totalWorkshopAttendance,
       individualCount,
       selfDevHours,
       meeeCertified,
@@ -1645,6 +1647,30 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'pd_self_dev' && (
         <div>
+          {/* PD Overview Summary Strip */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
+            <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #00B4D8', padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>إجمالي الورش الجماعية</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0F2044', marginTop: '0.15rem' }}>{pdStats.totalWorkshops} ورشة</div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0284C7' }}>{pdStats.workshopHours} ساعة تدريبية</div>
+            </div>
+            <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #059669', padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>إجمالي حضور المعلمين بالورش</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#065F46', marginTop: '0.15rem' }}>{pdStats.totalWorkshopAttendance}</div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#059669' }}>حضور موثق لجميع المعلمين</div>
+            </div>
+            <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #6366F1', padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>التدريب الفردي والذاتي</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#4338CA', marginTop: '0.15rem' }}>{pdStats.individualCount} جلسة</div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6366F1' }}>دعم فردي وبرامج ذاتية</div>
+            </div>
+            <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #10B981', padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>شهادات MEEE المعتمدة</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#047857', marginTop: '0.15rem' }}>{pdStats.meeeCertified} معلماً</div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10B981' }}>معلم مايكروسوفت الخبير</div>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
             
             {/* Hours Breakdown Pie Chart */}

@@ -1,7 +1,8 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
-import { db, getDeptName, SUBJECT_TO_DEPT, getUserDeptIds, isSuperAdmin, deduplicateTeachersList, normalizeTeacherName } from '@/lib/data';
+import { db, getDeptName, SUBJECT_TO_DEPT, getUserDeptIds, isSuperAdmin, deduplicateTeachersList, normalizeTeacherName, matchTeacherFromRecord } from '@/lib/data';
 import type { User, Teacher, Department, Evaluation } from '@/lib/data';
+import type { Workshop } from '@/lib/pdData';
 import * as XLSX from 'xlsx';
 
 interface Props { currentUser: User; onViewTeacher: (id: string) => void; selectedYear?: string; }
@@ -25,6 +26,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
+  const [workshops, setWorkshops] = useState<Workshop[]>([]);
   const [loading, setLoading] = useState(true);
   const [consolidating, setConsolidating] = useState(false);
 
@@ -35,11 +37,12 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
 
   const reload = async () => {
     try {
-      const [t, d, e] = await Promise.all([db.getTeachers(), db.getDepartments(), db.getEvaluations()]);
+      const [t, d, e, w] = await Promise.all([db.getTeachers(), db.getDepartments(), db.getEvaluations(), db.getWorkshops().catch(() => [])]);
       const { cleanTeachers } = deduplicateTeachersList(t);
       setTeachers(cleanTeachers);
       setDepartments(d);
       setEvaluations(e);
+      setWorkshops(w);
     } catch (err) {
       console.error('Error reloading teachers:', err);
     } finally {
@@ -182,6 +185,22 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
     }
   }
 
+  function getTeacherWorkshopsCount(t: Teacher) {
+    const yr = selectedYear && selectedYear !== 'all' ? selectedYear : '2026-2027';
+    return workshops.filter(w => {
+      if (w.academicYear && w.academicYear !== yr) return false;
+      return Boolean(
+        w.attendees &&
+        w.attendees.some(att => {
+          if (att.teacherId && att.teacherId === t.id) return true;
+          const m = matchTeacherFromRecord(att.name, att.teacherId, teachers);
+          if (m && m.id === t.id) return true;
+          return Boolean(att.name && att.name.includes(t.nameAr));
+        })
+      );
+    }).length;
+  }
+
   function exportExcel() {
     const rows = visibleTeachers.map((t, idx) => ({
       '#': idx + 1,
@@ -191,6 +210,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
       'القسم': getDeptName(t.departmentId, departments),
       'الفئة الوظيفية': t.subject,
       'البريد الإلكتروني': t.email,
+      'الورش التدريبية': getTeacherWorkshopsCount(t),
       'الحالة': t.status === 'active' ? 'نشط' : 'غير نشط',
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -251,7 +271,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
           <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.8rem' }}>
             <thead>
               <tr style={{ background:'#0F2044', color:'#fff' }}>
-                {['#','الرقم الوظيفي','الاسم بالعربي','الاسم بالإنجليزي','القسم','الفئة الوظيفية','البريد الإلكتروني','الحالة','آخر درجة','الإجراءات'].map(h => (
+                {['#','الرقم الوظيفي','الاسم بالعربي','الاسم بالإنجليزي','القسم','الفئة الوظيفية','البريد الإلكتروني','الورش التدريبية','الحالة','آخر درجة','الإجراءات'].map(h => (
                   <th key={h} style={{ padding:'0.7rem 0.75rem', textAlign: h === '#' ? 'center' : 'right', fontWeight:600, whiteSpace:'nowrap', width: h === '#' ? '45px' : undefined }}>{h}</th>
                 ))}
               </tr>
@@ -269,6 +289,26 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
                     <td style={{ padding:'0.6rem 0.75rem', color:'#374151', fontWeight:600 }}>{getDeptName(t.departmentId, departments)}</td>
                     <td style={{ padding:'0.6rem 0.75rem', color:'#64748B' }}>{t.subject}</td>
                     <td style={{ padding:'0.6rem 0.75rem', fontSize:'0.72rem', color:'#64748B' }}>{t.email}</td>
+                    <td style={{ padding:'0.6rem 0.75rem', textAlign:'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => onViewTeacher(t.id)}
+                        title="عرض سجل الورش التدريبية في ملف المعلم"
+                        style={{
+                          background: '#ECFDF5',
+                          color: '#065F46',
+                          border: '1px solid #A7F3D0',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '999px',
+                          fontSize: '0.68rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        🎓 {getTeacherWorkshopsCount(t)} ورش
+                      </button>
+                    </td>
                     <td style={{ padding:'0.6rem 0.75rem' }}>
                       <button
                         type="button"

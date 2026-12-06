@@ -367,9 +367,9 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
 
   const filteredWorkshops = useMemo(() => {
     const matched = workshops.filter(w => {
-      const title = w.titleAr || w.nameAr || '';
+      const title = `${w.titleAr || w.nameAr || ''} ${w.titleEn || w.nameEn || ''}`;
       const trainer = w.facilitatorName || w.trainer || '';
-      const obj = w.objectives || '';
+      const obj = `${w.summaryAr || ''} ${w.summaryEn || ''} ${w.objectives || ''} ${w.procedure || ''} ${w.category || ''}`;
       
       const matchesSearch = 
         title.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -441,7 +441,7 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
 
     return {
       total, totalInd, uniqueTeachersInd, teacherWorkshops, studentWorkshops, adminWorkshops,
-      totalHours, totalIndHours: Math.round(totalIndMinutes / 60), totalAttendance: yearWorkshops.reduce((acc, w) => acc + (w.attendanceCount || 0), 0),
+      totalHours, totalIndHours: Math.round(totalIndMinutes / 60), totalAttendance: yearWorkshops.reduce((acc, w) => acc + (w.attendanceCount || w.attendees?.length || 0), 0),
       topPlatform, activeMonth
     };
   }, [workshops, individualRecords, filterYear]);
@@ -609,10 +609,10 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
       link.click();
       document.body.removeChild(link);
     } else {
-      const headers = ['ID', 'Workshop #', 'Title (AR)', 'Title (EN)', 'Year', 'Date', 'Trainer', 'Audience', 'Mode', 'Venue', 'Hours', 'Category', 'Status'];
+      const headers = ['ID', 'Workshop #', 'Title (AR)', 'Title (EN)', 'Summary (AR)', 'Summary (EN)', 'Year', 'Month', 'Date', 'Trainer', 'Audience', 'Attendance', 'Mode', 'Venue', 'Hours', 'Category', 'Status'];
       const rows = filteredWorkshops.map(w => [
-        w.id, w.workshopNumber || '', w.titleAr || w.nameAr, w.titleEn || w.nameEn, w.academicYear, w.date || w.month, 
-        w.facilitatorName || w.trainer, w.targetAudience || w.targetGroup, w.trainingMode || w.type, w.venue || w.location,
+        w.id, w.workshopNumber || '', w.titleAr || w.nameAr, w.titleEn || w.nameEn || '', w.summaryAr || w.objectives || '', w.summaryEn || '', w.academicYear, w.month || '', w.date || w.month, 
+        w.facilitatorName || w.trainer, w.targetAudience || w.targetGroup, w.attendanceCount || w.attendees?.length || 0, w.trainingMode || w.type, w.venue || w.location,
         w.hours, w.category, w.status
       ]);
       const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + headers.join(",") + "\n" + rows.map(e => e.map(cell => `"${cell}"`).join(",")).join("\n");
@@ -785,7 +785,7 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
 
       {/* KPI Grid */}
       <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
-        <KPICard label="إجمالي الورش الجماعية" value={dashboardStats.total} icon={<BookOpen size={24} />} color="#0F2044" trend="العدد الكلي" />
+        <KPICard label="إجمالي الورش الجماعية" value={dashboardStats.total} icon={<BookOpen size={24} />} color="#0F2044" trend={`${dashboardStats.totalAttendance} حضور موثق`} />
         <KPICard label="إجمالي جلسات التدريب الفردي" value={dashboardStats.totalInd} icon={<UserCheck size={24} />} color="#00B4D8" trend="دعم مباشر" />
         <KPICard label="المعلمون المستفيدون (فردي)" value={dashboardStats.uniqueTeachersInd} icon={<Users size={24} />} color="#10B981" trend="أثر تدريبي" />
         <KPICard label="إجمالي ساعات التدريب (جماعي)" value={dashboardStats.totalHours} icon={<Clock size={24} />} color="#F59E0B" trend="ساعة" />
@@ -1212,6 +1212,11 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
                               <bdi dir="ltr">{w.titleEn || w.nameEn}</bdi>
                             </div>
                           )}
+                          {(w.summaryAr || w.objectives) && (
+                            <div style={{ fontSize: '0.78rem', color: '#334155', marginTop: '5px', lineHeight: 1.5, maxWidth: '420px' }}>
+                              {w.summaryAr || w.objectives}
+                            </div>
+                          )}
                           <div style={{ fontSize: '0.74rem', color: '#94A3B8', marginTop: '4px' }}>
                             <span style={{ background: '#F1F5F9', padding: '2px 8px', borderRadius: '6px', color: '#475569', fontWeight: 700 }}>{w.category}</span> | {w.id}
                           </div>
@@ -1229,8 +1234,15 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
                           </div>
                         </td>
                         <td style={{ padding: '1.5rem 1rem', fontWeight: 700, fontSize: '0.9rem' }}>
-                          {w.targetAudience || w.targetGroup}
-                          {w.targetAudience === 'الطلاب' && w.targetClasses ? ` (${w.targetClasses})` : ''}
+                          <div>
+                            {w.targetAudience || w.targetGroup}
+                            {w.targetAudience === 'الطلاب' && w.targetClasses ? ` (${w.targetClasses})` : ''}
+                          </div>
+                          {(w.attendanceCount || (w.attendees && w.attendees.length > 0)) ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.35rem', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#065F46', border: '1px solid #A7F3D0', fontSize: '0.72rem', fontWeight: 800 }}>
+                              👥 {w.attendanceCount || w.attendees?.length} معلماً
+                            </span>
+                          ) : null}
                         </td>
                         <td style={{ padding: '1.5rem 1rem' }}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 1rem', borderRadius: '12px', fontWeight: 900, background: s.bg, color: s.text }}>
@@ -1431,10 +1443,15 @@ function WorkshopModal({ workshop, onClose, onEdit, onPrint, canEdit }: any) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
                   <div>
                     <h5 style={{ fontWeight: 900, color: '#0F2044', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Check size={18} color="#00B4D8" /> الأهداف ومخرجات التعلم:
+                      <Check size={18} color="#00B4D8" /> ملخص الورشة والأهداف ومخرجات التعلم:
                     </h5>
                     <div style={{ padding: '1.25rem', background: '#fff', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
-                      <FormattedReportPoints text={workshop.objectives} defaultText="لا يوجد" bulletColor="#00B4D8" fontSize="0.82rem" />
+                      <FormattedReportPoints text={workshop.summaryAr || workshop.objectives} defaultText="لا يوجد" bulletColor="#00B4D8" fontSize="0.82rem" />
+                      {workshop.summaryEn && (
+                        <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #E2E8F0', direction: 'ltr', textAlign: 'left', fontSize: '0.8rem', color: '#475569', fontStyle: 'italic' }}>
+                          {workshop.summaryEn}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div>
@@ -1460,7 +1477,7 @@ function WorkshopModal({ workshop, onClose, onEdit, onPrint, canEdit }: any) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
               <DetailSection title="إحصائيات التنفيذ" icon={<BarChartIcon size={20} />}>
                 <div style={{ background: '#fff', padding: '1.5rem', borderRadius: '20px', border: '1px solid #E2E8F0' }}>
-                  <StatRow label="عدد الحضور" value={workshop.attendanceCount || 0} icon={<Users size={16} />} color="#0F2044" />
+                  <StatRow label="عدد الحضور" value={workshop.attendanceCount || workshop.attendees?.length || 0} icon={<Users size={16} />} color="#0F2044" />
                   <StatRow label="الساعات التدريبية" value={workshop.hours} icon={<Clock size={16} />} color="#00B4D8" />
                   <StatRow label="تاريخ التنفيذ" value={workshop.date || workshop.month} icon={<Calendar size={16} />} color="#10B981" />
                   <StatRow label="طريقة التقديم" value={workshop.deliveryMethod || workshop.type} icon={<Monitor size={16} />} color="#F59E0B" />

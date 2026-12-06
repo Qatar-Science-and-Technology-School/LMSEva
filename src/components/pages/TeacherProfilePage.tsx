@@ -364,6 +364,11 @@ export default function TeacherProfilePage({
     return sortWorkshopsNewestFirst(matched);
   }, [workshops, teacherId, teacher, teachers]);
 
+  const totalWorkshopHours = useMemo(() => {
+    const raw = teacherWorkshops.reduce((sum, w) => sum + (parseFloat(String(w.hours || w.durationHours || 1)) || 1), 0);
+    return Math.round(raw * 10) / 10;
+  }, [teacherWorkshops]);
+
   // MEEE for this teacher ONLY
   const teacherMeee = useMemo(() => {
     if (!teacher) return null;
@@ -1235,6 +1240,7 @@ export default function TeacherProfilePage({
             {statBox(tr('التقييمات الشهرية', 'Monthly Evaluations'), teacherEvals.length, tr('تقييم معتمد', 'Verified Evals'))}
             {statBox(tr('حصص التعليم الإلكتروني', 'E-Learning Lessons'), teacherModelLessons.length, tr('حصة مقيمة', 'Evaluated Lessons'), '#4338CA')}
             {statBox(tr('حصص التعلم عن بعد', 'Distance Learning'), teacherDistanceLessons.length, 'Microsoft Teams', '#059669')}
+            {statBox(tr('الورش التدريبية الجماعية', 'Collective Workshops'), teacherWorkshops.length, tr(`${totalWorkshopHours} ساعة تدريبية`, `${totalWorkshopHours} training hrs`), '#0D9488')}
             {statBox(tr('التدريب الفردي والذاتي', 'Individual & Self PD'), teacherPD.length, tr('جلسة وبرنامج موثق', 'Verified Sessions'), '#00B4D8')}
             {statBox(tr('ملاحظاتي وآرائي', 'My Opinions & Notes'), teacherFeedbacks.length, tr('إقرار وملاحظة', 'Acknowledged Notes'), '#D97706')}
           </div>
@@ -2404,12 +2410,12 @@ export default function TeacherProfilePage({
               <div>
                 <div style={{ fontSize: '1.4rem', marginBottom: '0.3rem' }}>🎓</div>
                 <div style={{ fontWeight: 900, fontSize: '0.9rem', color: '#065F46' }}>
-                  {tr('سجل التدريب الفردي والتدريب الذاتي والشهادات المهنية للمعلم', 'Individual & Self-Training PD & Certifications Log')}
+                  {tr('سجل الورش التدريبية والتدريب الفردي والذاتي للمعلم', 'Workshops, Individual & Self-Training PD Log')}
                 </div>
                 <p style={{ fontSize: '0.73rem', color: '#475569', margin: '0.3rem 0 0', lineHeight: 1.5 }}>
                   {tr(
-                    `طباعة كشف رسمي معتمد بجميع جلسات التدريب الفردي وبرامج التعلم الذاتي وشهادة MEEE المرتبطة بصفحة المعلم (${teacherPD.length} سجل تدريبي).`,
-                    `Print an official verified log of all individual training sessions, self-learning programs, and MEEE certification (${teacherPD.length} records).`
+                    `طباعة كشف رسمي معتمد بجميع الورش التدريبية الجماعية (${teacherWorkshops.length} ورشة / ${totalWorkshopHours} ساعة) وجلسات التدريب الفردي والذاتي (${teacherPD.length} سجل) وشهادة MEEE.`,
+                    `Print an official verified log of all collective workshops (${teacherWorkshops.length} workshops / ${totalWorkshopHours} hrs), individual & self-learning records (${teacherPD.length} records), and MEEE certification.`
                   )}
                 </p>
               </div>
@@ -2582,6 +2588,17 @@ export default function TeacherProfilePage({
               marginBottom: '1.25rem',
             }}
           >
+            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '10px', padding: '0.85rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#047857' }}>
+                {tr('الورش التدريبية الجماعية', 'Collective Workshops')}
+              </div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#065F46', marginTop: '0.2rem' }}>
+                {teacherWorkshops.length}{' '}
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#047857' }}>
+                  {tr(`ورشة (${totalWorkshopHours} ساعة)`, `workshops (${totalWorkshopHours} hrs)`)}
+                </span>
+              </div>
+            </div>
             <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '10px', padding: '0.85rem' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0369A1' }}>
                 {tr('إجمالي التدريب الفردي والذاتي', 'Total Individual & Self PD')}
@@ -2771,50 +2788,113 @@ export default function TeacherProfilePage({
             </div>
           )}
 
-          <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0F2044', margin: '1rem 0 0.75rem' }}>
-            {tr(`🏫 الورش التدريبية الجماعية المشارك بها (${teacherWorkshops.length})`, `🏫 Collective Workshops Attended (${teacherWorkshops.length})`)}
+          <h4 style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0F2044', margin: '1.25rem 0 0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <span>
+              {tr(`🏫 الورش التدريبية الجماعية المشارك بها (${teacherWorkshops.length} ورشة)`, `🏫 Collective Workshops Attended (${teacherWorkshops.length} workshops)`)}
+            </span>
+            {teacherWorkshops.length > 0 && (
+              <span style={{ background: '#ECFDF5', color: '#065F46', border: '1px solid #A7F3D0', padding: '2px 10px', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800 }}>
+                {tr(`⏱️ إجمالي ساعات الورش: ${totalWorkshopHours} ساعة تدريبية`, `⏱️ Total Workshop Hours: ${totalWorkshopHours} training hrs`)}
+              </span>
+            )}
           </h4>
           {teacherWorkshops.length === 0 ? (
             <div style={{ padding: '1.5rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.8rem' }}>
               {tr('لا توجد ورش جماعية مسجلة باسم المعلم مباشرة', 'No collective workshops directly registered under this teacher')}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {teacherWorkshops.map(w => (
-                <div
-                  key={w.id}
-                  style={{
-                    padding: '0.75rem',
-                    background: '#F0FDF4',
-                    borderRadius: '8px',
-                    border: '1px solid #BBF7D0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#065F46' }}>
-                      {isEn ? (w.titleEn || w.nameEn || w.titleAr || w.nameAr) : (w.titleAr || w.nameAr)}
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: '#475569' }}>
-                      📅 {w.date} | {tr('المحاضر:', 'Facilitator:')} {w.trainerName || w.facilitatorName || '-'} | {tr('المكان:', 'Venue:')} {w.venue || w.location || '-'}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      background: '#DCFCE7',
-                      color: '#166534',
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    {w.targetAudience || tr('ورشة جماعية', 'Group Workshop')}
-                  </span>
-                </div>
-              ))}
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                <thead>
+                  <tr style={{ background: '#065F46', color: '#fff' }}>
+                    {[
+                      '#',
+                      tr('اسم الورشة التدريبية وملخصها', 'Workshop Name & Summary'),
+                      tr('الشهر والتاريخ', 'Month & Date'),
+                      tr('الساعات', 'Hours'),
+                      tr('المدرب / الجهة المنظمة', 'Facilitator / Organizer'),
+                      tr('الحضور والتوثيق', 'Attendance Status'),
+                    ].map((h, hIdx) => (
+                      <th
+                        key={h}
+                        style={{
+                          padding: '0.6rem 0.75rem',
+                          textAlign: hIdx === 0 || hIdx === 2 || hIdx === 3 || hIdx === 5 ? 'center' : isEn ? 'left' : 'right',
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {teacherWorkshops.map((w, idx) => {
+                    const summaryText = isEn
+                      ? (w.summaryEn || w.summaryAr || w.objectives || '')
+                      : (w.summaryAr || w.objectives || w.procedure || '');
+                    return (
+                      <tr
+                        key={w.id}
+                        style={{
+                          background: idx % 2 === 0 ? '#fff' : '#F0FDF4',
+                          borderBottom: '1px solid #D1FAE5',
+                        }}
+                      >
+                        <td style={{ padding: '0.65rem', textAlign: 'center', fontWeight: 800, color: '#065F46' }}>{idx + 1}</td>
+                        <td style={{ padding: '0.65rem' }}>
+                          <div style={{ fontWeight: 800, fontSize: '0.82rem', color: '#0F2044' }}>
+                            {isEn ? (w.titleEn || w.nameEn || w.titleAr || w.nameAr) : (w.titleAr || w.nameAr)}
+                          </div>
+                          {!isEn && (w.titleEn || w.nameEn) && (
+                            <div style={{ fontSize: '0.7rem', color: '#64748B', fontStyle: 'italic', direction: 'ltr', textAlign: 'right' }}>
+                              <bdi dir="ltr">{w.titleEn || w.nameEn}</bdi>
+                            </div>
+                          )}
+                          {isEn && (w.titleAr || w.nameAr) && (
+                            <div style={{ fontSize: '0.7rem', color: '#64748B', direction: 'rtl', textAlign: 'left' }}>
+                              <bdi dir="rtl">{w.titleAr || w.nameAr}</bdi>
+                            </div>
+                          )}
+                          {summaryText && (
+                            <div style={{ fontSize: '0.73rem', color: '#334155', marginTop: '3px', lineHeight: 1.45 }}>
+                              {summaryText}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '0.65rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontWeight: 800, color: '#0F2044' }}>{w.date || '-'}</div>
+                          <div style={{ fontSize: '0.7rem', color: '#047857', fontWeight: 700 }}>{trMonth(w.month)} ({w.academicYear})</div>
+                        </td>
+                        <td style={{ padding: '0.65rem', textAlign: 'center', fontWeight: 900, color: '#0284C7', whiteSpace: 'nowrap' }}>
+                          {w.hours || w.durationHours || 1} {tr('ساعة', 'hr')}
+                        </td>
+                        <td style={{ padding: '0.65rem' }}>
+                          <div style={{ fontWeight: 700, color: '#0F2044' }}>{w.trainerName || w.facilitatorName || '-'}</div>
+                          <div style={{ fontSize: '0.7rem', color: '#64748B' }}>{w.organizerName || w.organizedBy || tr('قسم التعليم الإلكتروني', 'E-Learning Department')}</div>
+                        </td>
+                        <td style={{ padding: '0.65rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              background: '#DCFCE7',
+                              color: '#166534',
+                              border: '1px solid #86EFAC',
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              fontSize: '0.7rem',
+                              fontWeight: 800,
+                              display: 'inline-block',
+                            }}
+                          >
+                            {tr('✓ حاضر وموثق', '✓ Attended & Verified')}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
