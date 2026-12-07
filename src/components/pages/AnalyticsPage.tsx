@@ -579,7 +579,6 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     const teacherRows = teacherRanks.map((r, idx) => ({
       'الترتيب': idx + 1,
       'اسم المعلم': r.teacher.nameAr,
-      'الرقم الوظيفي': r.teacher.employeeId,
       'القسم': getDeptName(r.teacher.departmentId, departments),
       'المادة': r.teacher.subject,
       'متوسط التقييم (%)': r.avg,

@@ -1662,7 +1662,6 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       rows = qesReportData.map(({ ev, t, dept, perf }: any, i: number) => ({
         '#': i + 1,
         'اسم المعلم': t?.nameAr || '-',
-        'الرقم الوظيفي': t?.employeeId || '-',
         'القسم': dept,
         'الشهر': ev.month,
         'المجموع %': ev.totalScore,
@@ -2563,11 +2562,10 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           {/* 5. LMS MONTHLY EVALUATION */}
           {reportType === 'lms_monthly' && (
             <ReportTable
-              headers={['#', 'الرقم الوظيفي', 'اسم المعلم', 'القسم', 'المادة', 'المجموع %', 'مؤشر الأداء', 'مستوى الأداء', 'نقاط القوة', 'التوصيات']}
+              headers={['#', 'اسم المعلم', 'القسم', 'المادة', 'المجموع %', 'مؤشر الأداء', 'مستوى الأداء', 'نقاط القوة', 'التوصيات']}
               emptyMsg="⚠️ لا توجد تقييمات مسجلة لهذا الشهر."
               rows={qesReportData.map(({ ev, t, dept, perf }: any, i: number) => [
                 <span style={{ color: '#94A3B8', fontWeight: 700 }}>{i + 1}</span>,
-                <span style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#64748B' }}>{t?.employeeId || '-'}</span>,
                 renderTeacherCell(t),
                 <span style={{ fontWeight: 700 }}>{dept}</span>,
                 <span style={{ color: '#64748B' }}>{t?.subject || '-'}</span>,

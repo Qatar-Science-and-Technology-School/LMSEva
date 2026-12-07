@@ -714,7 +714,6 @@ export function printMonthlyTeacherEvaluationsReport(options: MonthlyPrintOption
     t: {
       id: t.id,
       nameAr: t.name,
-      employeeId: t.employeeId || '28' + Math.floor(100000000 + Math.random() * 900000000),
       subject: t.department,
       departmentId: 'd_stem',
     },
@@ -812,7 +811,6 @@ export function printMonthlyTeacherEvaluationsReport(options: MonthlyPrintOption
           <thead>
             <tr>
               <th style="width: 25px;">#</th>
-              <th>الرقم الوظيفي</th>
               <th style="text-align: right;">اسم المعلم</th>
               <th style="text-align: right;">القسم الأكاديمي</th>
               <th>المادة</th>
@@ -829,7 +827,6 @@ export function printMonthlyTeacherEvaluationsReport(options: MonthlyPrintOption
               return `
                 <tr>
                   <td>${idx + 1}</td>
-                  <td style="font-family: monospace; font-size: 8.5px; color: #64748B;">${r.t?.employeeId || '-'}</td>
                   <td style="text-align: right; font-weight: 800; color: #0F2044;">${r.t?.nameAr || '-'}</td>
                   <td style="text-align: right; color: #334155;">${r.dept || '-'}</td>
                   <td>${r.t?.subject || '-'}</td>

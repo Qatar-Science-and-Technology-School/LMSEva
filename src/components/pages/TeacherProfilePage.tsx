@@ -697,8 +697,6 @@ export default function TeacherProfilePage({
             <div><strong>اسم المعلم:</strong> ${teacher.nameAr}</div>
             <div><strong>القسم الأكاديمي:</strong> ${deptName}</div>
             <div><strong>المادة الدراسية:</strong> ${teacher.subject}</div>
-            <div><strong>الرقم الوظيفي:</strong> ${teacher.employeeId}</div>
-            <div><strong>البريد الرسمي:</strong> ${teacher.email}</div>
             <div><strong>متوسط الدرجة:</strong> ${ev.averageScore} / 20</div>
           </div>
 
@@ -1041,7 +1039,7 @@ export default function TeacherProfilePage({
               {tr(`مرحباً بك أ. ${teacher.nameAr}`, `Welcome, ${teacher.nameEn || teacher.nameAr}`)}
             </h2>
             <p style={{ fontSize: '0.78rem', color: '#E0F2FE', margin: '0.25rem 0 0' }}>
-              {deptName} · {tr('المادة:', 'Subject:')} {teacher.subject} · {tr('البريد الرسمي:', 'Email:')} {teacher.email}
+              {deptName} · {tr('المادة:', 'Subject:')} {teacher.subject}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1209,8 +1207,6 @@ export default function TeacherProfilePage({
       >
         {[
           [tr('اسم المعلم', 'Teacher Name'), displayTeacherName],
-          [tr('الرقم الوظيفي', 'Employee ID'), teacher.employeeId],
-          [tr('البريد الإلكتروني', 'Official Email'), teacher.email],
           [tr('المادة الدراسية', 'Subject'), teacher.subject],
           [tr('القسم الأكاديمي', 'Department'), deptName],
           [tr('شهادة MEEE', 'MEEE Status'), trMeee(teacherMeee?.status)],

@@ -55,8 +55,6 @@ export default function LoginPage({ onLogin }: Props) {
         return (
           t.nameAr.toLowerCase().includes(q) ||
           (t.nameEn && t.nameEn.toLowerCase().includes(q)) ||
-          (t.email && t.email.toLowerCase().includes(q)) ||
-          (t.employeeId && t.employeeId.includes(q)) ||
           (t.subject && t.subject.toLowerCase().includes(q))
         );
       })
@@ -120,7 +118,7 @@ export default function LoginPage({ onLogin }: Props) {
 
   const handleSelectTeacherFromList = (t: Teacher) => {
     setSelectedTeacherId(t.id);
-    setTeacherIdentifier(t.email || t.employeeId || t.nameAr);
+    setTeacherIdentifier('');
     setError('');
     setTimeout(() => {
       teacherPassRef.current?.focus();
@@ -321,13 +319,13 @@ export default function LoginPage({ onLogin }: Props) {
                 </select>
               </div>
               <div>
-                <label className="form-label" style={{ fontSize: '0.72rem' }}>بحث سريع عن اسم المعلم أو البريد</label>
+                <label className="form-label" style={{ fontSize: '0.72rem' }}>بحث سريع عن اسم المعلم أو المادة</label>
                 <input
                   type="text"
                   className="form-input"
                   value={teacherSearch}
                   onChange={e => setTeacherSearch(e.target.value)}
-                  placeholder="ابحث بالاسم أو المادة أو البريد..."
+                  placeholder="ابحث بالاسم أو المادة..."
                   style={{ padding: '0.5rem 0.75rem', fontSize: '0.78rem' }}
                 />
               </div>
@@ -399,19 +397,9 @@ export default function LoginPage({ onLogin }: Props) {
                     👨‍🏫 {selectedTeacherObj.nameAr}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: '#64748B' }}>
-                    {getDeptName(selectedTeacherObj.departmentId, departments)} · {selectedTeacherObj.subject} · {selectedTeacherObj.email}
+                    {getDeptName(selectedTeacherObj.departmentId, departments)} · {selectedTeacherObj.subject}
                   </div>
                 </div>
-                <span style={{
-                  background: '#DBEAFE',
-                  color: '#1E40AF',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  fontSize: '0.68rem',
-                  fontWeight: 800
-                }}>
-                  الرقم الوظيفي: {selectedTeacherObj.employeeId}
-                </span>
               </div>
             )}
 

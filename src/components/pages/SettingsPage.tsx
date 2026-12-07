@@ -179,7 +179,7 @@ export default function SettingsPage({ currentUser }: Props) {
             <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.78rem' }}>
               <thead>
                 <tr style={{ background:'#0F2044', color: '#ffffff' }}>
-                  {['الاسم','الرقم الوظيفي','البريد الإلكتروني','اسم المستخدم','الصلاحية','الحالة','إجراءات'].map(h => (
+                  {['الاسم','اسم المستخدم','الصلاحية','الحالة','إجراءات'].map(h => (
                     <th key={h} style={{ padding:'0.5rem 0.75rem', textAlign:'right', color:'#ffffff', background:'#0F2044', borderBottom:'2px solid rgba(255,255,255,0.15)' }}>{h}</th>
                   ))}
                 </tr>
@@ -188,8 +188,6 @@ export default function SettingsPage({ currentUser }: Props) {
                 {users.map((u, i) => (
                   <tr key={u.id} style={{ background:i%2===0?'#fff':'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
                     <td style={{ padding:'0.5rem 0.75rem', fontWeight:600 }}>{u.name}</td>
-                    <td style={{ padding:'0.5rem 0.75rem', color:'#64748B' }}>{u.employeeId || '-'}</td>
-                    <td style={{ padding:'0.5rem 0.75rem', color:'#64748B', fontSize:'0.72rem' }}>{u.email || '-'}</td>
                     <td style={{ padding:'0.5rem 0.75rem', color:'#64748B' }}>{u.username || '-'}</td>
                     <td style={{ padding:'0.5rem 0.75rem' }}>
                       <span style={{ background:'#DBEAFE', color:'#1E40AF', padding:'0.15rem 0.5rem', borderRadius:'999px', fontSize:'0.68rem', fontWeight:700 }}>
@@ -226,12 +224,6 @@ export default function SettingsPage({ currentUser }: Props) {
             <h3 style={{ fontSize:'1.1rem', fontWeight:800, color:'#0F2044', marginBottom:'1rem' }}>
               {editingUserId ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم جديد'}
             </h3>
-            
-            {!userForm.email && userForm.role === 'coordinator' && (
-              <div className="alert alert-warning" style={{ marginBottom:'1rem', fontSize:'0.8rem' }}>
-                ⚠️ يجب تحديث البريد الإلكتروني الرسمي قبل تفعيل الدخول بالبريد الإلكتروني.
-              </div>
-            )}
 
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'1rem', marginBottom:'1.5rem' }}>
               <div>
@@ -241,14 +233,6 @@ export default function SettingsPage({ currentUser }: Props) {
               <div>
                 <label className="form-label">الاسم بالإنجليزية</label>
                 <input className="form-input" value={userForm.nameEn || ''} onChange={e => setUserForm({...userForm, nameEn: e.target.value})} dir="ltr" />
-              </div>
-              <div>
-                <label className="form-label">الرقم الوظيفي</label>
-                <input className="form-input" value={userForm.employeeId || ''} onChange={e => setUserForm({...userForm, employeeId: e.target.value})} dir="ltr" />
-              </div>
-              <div>
-                <label className="form-label">البريد الإلكتروني</label>
-                <input className="form-input" value={userForm.email || ''} onChange={e => setUserForm({...userForm, email: e.target.value})} dir="ltr" />
               </div>
               <div>
                 <label className="form-label">اسم المستخدم</label>

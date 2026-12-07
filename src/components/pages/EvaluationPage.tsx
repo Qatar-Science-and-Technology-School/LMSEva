@@ -534,8 +534,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
       if (historySearch) {
         const q = historySearch.toLowerCase();
         const nameMatch = t?.nameAr.toLowerCase().includes(q) || t?.nameEn.toLowerCase().includes(q);
-        const empMatch = t?.employeeId.includes(q);
-        if (!nameMatch && !empMatch) return false;
+        if (!nameMatch) return false;
       }
       return true;
     });
@@ -554,8 +553,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
         return (
           t.nameAr.toLowerCase().includes(q) ||
           t.nameEn.toLowerCase().includes(q) ||
-          t.employeeId.includes(q) ||
-          t.email.toLowerCase().includes(q) ||
           t.subject.toLowerCase().includes(q)
         );
       }
@@ -1260,7 +1257,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
       const t = teachers.find(x => x.id === ev.teacherId);
       return {
         '#': idx + 1,
-        'الرقم الشخصي': t?.employeeId || '-',
         'اسم المعلم': t?.nameAr || '-',
         'القسم': getDeptName(t?.departmentId || '', departments),
         'الشهر': ev.month,
@@ -1301,7 +1297,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   function exportDeptReportToExcel(deptObj: Department, teacherScores: any[]) {
     const data = teacherScores.map((item, idx) => ({
       '#': idx + 1,
-      'الرقم الشخصي': item.teacher.employeeId,
       'اسم المعلم': item.teacher.nameAr,
       'المسمى الوظيفي': item.teacher.subject || item.teacher.jobCategory,
       'الدرجة الكلية': item.score > 0 ? `${item.score}%` : 'غير مرصود',
@@ -1333,7 +1328,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
             'المنسق': r.coordinator,
             '#': tIdx + 1,
             'اسم المعلم': tItem.teacher.nameAr,
-            'الرقم الشخصي': tItem.teacher.employeeId || '-',
             'المادة / الوظيفة': tItem.teacher.subject || '-',
             'درجة التقييم': `${tItem.score}%`,
             'التقدير المعتمد': tItem.level,
@@ -1570,20 +1564,10 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                   </div>
 
                   {selectedTeacher && (
-                    <>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748B', marginBottom: '0.35rem' }}>الرقم الشخصي (QID)</label>
-                        <input value={selectedTeacher.employeeId} readOnly style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '0.85rem', fontWeight: 800, color: '#0F2044' }} />
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748B', marginBottom: '0.35rem' }}>القسم والوظيفة</label>
-                        <input value={`${deptName} — ${selectedTeacher.subject}`} readOnly style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '0.82rem', fontWeight: 700, color: '#334155' }} />
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748B', marginBottom: '0.35rem' }}>البريد الوزاري الرسمي</label>
-                        <input value={selectedTeacher.email} readOnly style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '0.8rem', color: '#0284C7', direction: 'ltr', textAlign: 'right' }} />
-                      </div>
-                    </>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748B', marginBottom: '0.35rem' }}>القسم والوظيفة</label>
+                      <input value={`${deptName} — ${selectedTeacher.subject}`} readOnly style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '0.82rem', fontWeight: 700, color: '#334155' }} />
+                    </div>
                   )}
 
                   <div>
@@ -2247,7 +2231,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                 {/* Filter bar */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.65rem', marginBottom: '1rem' }}>
                   <input
-                    placeholder="🔍 بحث باسم المعلم أو الرقم..."
+                    placeholder="🔍 بحث باسم المعلم..."
                     value={historySearch}
                     onChange={e => setHistorySearch(e.target.value)}
                     style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -2312,7 +2296,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                               <td style={{ padding: '0.65rem', color: '#64748B', fontWeight: 700 }}>{i + 1}</td>
                               <td style={{ padding: '0.65rem', fontWeight: 800, color: '#0F2044' }}>
                                 {t?.nameAr || 'معلم غير معروف'}
-                                <div style={{ fontSize: '0.68rem', color: '#64748B' }}>{t?.employeeId}</div>
                               </td>
                               <td style={{ padding: '0.65rem', color: '#475569' }}>
                                 {getDeptName(t?.departmentId || '', departments)}
@@ -2594,7 +2577,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                   <OfficialReportHeader
                     title="تقرير تقييم تفعيل نظام قطر للتعليم — المعلم الفردي"
                     subtitle={`التقرير الرسمي المعتمد لأداء المعلم ${reportTeacher.nameAr} في نظام قطر للتعليم (${reportTerm} ${year})`}
-                    reportCode={`QES-TCH-${reportTeacher.employeeId || '000'}-${year.replace('/', '-')}`}
+                    reportCode={`QES-TCH-${reportTeacher.id || '000'}-${year.replace('/', '-')}`}
                     academicYear={year}
                   />
 
@@ -2607,18 +2590,10 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                         <div style={{ fontSize: '0.75rem', color: '#64748B' }}>{reportTeacher.nameEn}</div>
                       </div>
                       <div>
-                        <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 700 }}>الرقم الشخصي (QID):</span>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0F2044' }}>{reportTeacher.employeeId}</div>
-                      </div>
-                      <div>
                         <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 700 }}>القسم والوظيفة:</span>
                         <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#334155' }}>
                           {getDeptName(reportTeacher.departmentId, departments)} — {reportTeacher.subject}
                         </div>
-                      </div>
-                      <div>
-                        <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 700 }}>البريد الوزاري الرسمي:</span>
-                        <div style={{ fontSize: '0.8rem', color: '#0284C7', direction: 'ltr', textAlign: 'right' }}>{reportTeacher.email}</div>
                       </div>
                     </div>
                   </div>
@@ -2892,7 +2867,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                         <tr style={{ background: '#0F2044', color: '#fff', textAlign: 'right' }}>
                           <th style={{ padding: '0.6rem' }}>#</th>
                           <th style={{ padding: '0.6rem' }}>اسم المعلم</th>
-                          <th style={{ padding: '0.6rem' }}>الرقم الشخصي</th>
                           <th style={{ padding: '0.6rem' }}>المسمى الوظيفي</th>
                           <th style={{ padding: '0.6rem', textAlign: 'center' }}>الدرجة</th>
                           <th style={{ padding: '0.6rem', textAlign: 'center' }}>التقدير</th>
@@ -2904,7 +2878,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                           <tr key={item.teacher.id} style={{ background: idx % 2 === 0 ? '#fff' : '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                             <td style={{ padding: '0.6rem', color: '#64748B', fontWeight: 700 }}>{idx + 1}</td>
                             <td style={{ padding: '0.6rem', fontWeight: 800, color: '#0F2044' }}>{item.teacher.nameAr}</td>
-                            <td style={{ padding: '0.6rem', color: '#64748B' }}>{item.teacher.employeeId}</td>
                             <td style={{ padding: '0.6rem', color: '#475569' }}>{item.teacher.subject}</td>
                             <td style={{ padding: '0.6rem', textAlign: 'center', fontWeight: 900, color: item.score >= 90 ? '#065F46' : item.score >= 80 ? '#1E40AF' : '#991B1B' }}>
                               {item.score > 0 ? `${item.score}%` : '-'}
@@ -3218,7 +3191,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                                   <tr style={{ background: '#0F2044', color: '#ffffff', textAlign: 'right' }}>
                                     <th style={{ padding: '0.4rem 0.5rem', width: '30px', textAlign: 'center' }}>#</th>
                                     <th style={{ padding: '0.4rem 0.5rem' }}>اسم المعلم</th>
-                                    <th style={{ padding: '0.4rem 0.5rem', width: '100px' }}>الرقم الشخصي</th>
                                     <th style={{ padding: '0.4rem 0.5rem' }}>المادة / المسمى الوظيفي</th>
                                     <th style={{ padding: '0.4rem 0.5rem', textAlign: 'center', width: '80px' }}>الدرجة</th>
                                     <th style={{ padding: '0.4rem 0.5rem', textAlign: 'center', width: '100px' }}>التقدير المعتمد</th>
@@ -3234,7 +3206,6 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                                         <tr key={tItem.teacher.id} style={{ background: tIdx % 2 === 0 ? '#ffffff' : '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                                           <td style={{ padding: '0.38rem 0.5rem', textAlign: 'center', fontWeight: 700, color: '#64748B' }}>{tIdx + 1}</td>
                                           <td style={{ padding: '0.38rem 0.5rem', fontWeight: 800, color: '#0F2044' }}>{tItem.teacher.nameAr}</td>
-                                          <td style={{ padding: '0.38rem 0.5rem', color: '#64748B', fontWeight: 600 }}>{tItem.teacher.employeeId || '-'}</td>
                                           <td style={{ padding: '0.38rem 0.5rem', color: '#475569' }}>{tItem.teacher.subject || '-'}</td>
                                           <td style={{ padding: '0.38rem 0.5rem', textAlign: 'center', fontWeight: 900, color: tItem.score >= 90 ? '#065F46' : tItem.score >= 80 ? '#1E40AF' : tItem.score > 0 ? '#991B1B' : '#94A3B8' }}>
                                             {tItem.score > 0 ? `${tItem.score}%` : '-'}
@@ -3261,7 +3232,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                                     })
                                   ) : (
                                     <tr>
-                                      <td colSpan={8} style={{ padding: '0.75rem', textAlign: 'center', color: '#94A3B8' }}>لا يوجد معلمون مسجلون في هذا القسم</td>
+                                      <td colSpan={7} style={{ padding: '0.75rem', textAlign: 'center', color: '#94A3B8' }}>لا يوجد معلمون مسجلون في هذا القسم</td>
                                     </tr>
                                   )}
                                 </tbody>
@@ -3295,7 +3266,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                       👥 دليل كادر المعلمين المعتمد للعام الأكاديمي ٢٠٢٦-٢٠٢٧ م ({filteredDirectory.length} موظفاً)
                     </h3>
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.75rem', color: '#64748B' }}>
-                      القائمة الرسمية المعتمدة لكافة المعلمين والإداريين وأقسامهم وأرقامهم الشخصية وبريدهم الوزاري
+                      القائمة الرسمية المعتمدة لكافة المعلمين والإداريين وأقسامهم وموادهم الدراسية
                     </p>
                   </div>
                 </div>
@@ -3303,7 +3274,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                 {/* Filters */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0.65rem', marginBottom: '1rem' }}>
                   <input
-                    placeholder="🔍 بحث بالاسم، الرقم الشخصي، أو البريد..."
+                    placeholder="🔍 بحث بالاسم أو المادة الدراسية..."
                     value={dirSearch}
                     onChange={e => setDirSearch(e.target.value)}
                     style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
@@ -3337,10 +3308,8 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                         <th style={{ padding: '0.65rem' }}>#</th>
                         <th style={{ padding: '0.65rem' }}>الاسم بالعربية</th>
                         <th style={{ padding: '0.65rem' }}>الاسم بالإنجليزية</th>
-                        <th style={{ padding: '0.65rem' }}>الرقم الشخصي (QID)</th>
                         <th style={{ padding: '0.65rem' }}>القسم</th>
                         <th style={{ padding: '0.65rem' }}>الوظيفة / المادة</th>
-                        <th style={{ padding: '0.65rem' }}>البريد الإلكتروني الوزاري</th>
                         {canManageEvaluations && (
                           <th style={{ padding: '0.65rem', textAlign: 'center' }}>إجراء فوري</th>
                         )}
@@ -3352,10 +3321,8 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                           <td style={{ padding: '0.65rem', color: '#64748B', fontWeight: 700 }}>{idx + 1}</td>
                           <td style={{ padding: '0.65rem', fontWeight: 800, color: '#0F2044' }}>{t.nameAr}</td>
                           <td style={{ padding: '0.65rem', color: '#64748B', fontSize: '0.75rem', direction: 'ltr', textAlign: 'right' }}>{t.nameEn}</td>
-                          <td style={{ padding: '0.65rem', fontWeight: 800, color: '#0096C7' }}>{t.employeeId}</td>
                           <td style={{ padding: '0.65rem', color: '#334155' }}>{getDeptName(t.departmentId, departments)}</td>
                           <td style={{ padding: '0.65rem', color: '#475569' }}>{t.subject}</td>
-                          <td style={{ padding: '0.65rem', color: '#0284C7', direction: 'ltr', textAlign: 'right', fontSize: '0.75rem' }}>{t.email}</td>
                           {canManageEvaluations && (
                             <td style={{ padding: '0.65rem', textAlign: 'center' }}>
                               <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'center' }}>
