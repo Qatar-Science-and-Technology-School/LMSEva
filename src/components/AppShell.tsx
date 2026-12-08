@@ -74,7 +74,7 @@ export default function AppShell({ user, onLogout }: Props) {
     { id:'elearning_sms', label:'E-Learning SMS', icon:'📱', show:!isTeacher },
     { id:'analytics',  label:'التحليلات',       icon:'📈', show:!isTeacher },
     { id:'reports',    label:'التقارير',        icon:'📋', show:!isTeacher },
-    { id:'semester_report', label:'التقرير الفصلي ٢٠٢٦-٢٠٢٧', icon:'📑', show:!isTeacher },
+    { id:'semester_report', label:'التقرير الفصلي', icon:'📑', show:!isTeacher },
     { id:'settings',   label:'الإعدادات',       icon:'⚙️', show:isAdmin && !isTeacher },
   ];
 
@@ -95,7 +95,7 @@ export default function AppShell({ user, onLogout }: Props) {
       ? `Teacher Self-Service Portal — ${activeTeacherTabObj?.labelEn || 'My Portfolio'}`
       : `بوابة المعلم الذاتية — ${activeTeacherTabObj?.label || 'ملفي المهني'}`
     : page === 'semester_report'
-    ? 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية الفصل الدراسي الأول ٢٠٢٦-٢٠٢٧'
+    ? 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية'
     : page === 'profile' && isEnTeacher
     ? 'Teacher Professional Portfolio'
     : nav.find(n => n.id === page)?.label || 'ملف المعلم المهني';

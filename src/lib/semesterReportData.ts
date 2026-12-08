@@ -5,6 +5,55 @@ import {
   isAuthorizedToSave,
 } from './firestoreDb';
 
+export type SemesterKey = 's1' | 's2';
+
+export interface SemesterMonthDef {
+  key: string;
+  label: string;
+}
+
+export interface SemesterConfigItem {
+  key: SemesterKey;
+  label: string;
+  shortLabel: string;
+  periodLabel: string;
+  months: SemesterMonthDef[];
+}
+
+export const SEMESTER_CONFIG: Record<SemesterKey, SemesterConfigItem> = {
+  s1: {
+    key: 's1',
+    label: 'الفصل الدراسي الأول',
+    shortLabel: 'الفصل الأول',
+    periodLabel: 'سبتمبر – نوفمبر',
+    months: [
+      { key: 'september', label: 'سبتمبر' },
+      { key: 'october', label: 'أكتوبر' },
+      { key: 'november', label: 'نوفمبر' },
+    ],
+  },
+  s2: {
+    key: 's2',
+    label: 'الفصل الدراسي الثاني',
+    shortLabel: 'الفصل الثاني',
+    periodLabel: 'يناير – يونيو',
+    months: [
+      { key: 'january', label: 'يناير' },
+      { key: 'february', label: 'فبراير' },
+      { key: 'march', label: 'مارس' },
+      { key: 'april', label: 'أبريل' },
+      { key: 'may', label: 'مايو' },
+      { key: 'june', label: 'يونيو' },
+    ],
+  },
+};
+
+export const REPORT_ACADEMIC_YEARS = [
+  '2025-2026',
+  '2026-2027',
+  '2027-2028',
+];
+
 export interface SelfDevTopicItem {
   id: string;
   order: number;
@@ -12,19 +61,8 @@ export interface SelfDevTopicItem {
   topic: string;
 }
 
-export interface MonthlyMetricRow {
-  september: number;
-  october: number;
-  november: number;
-  december: number;
-}
-
-export interface MonthlyPlanExecution {
-  september: boolean;
-  october: boolean;
-  november: boolean;
-  december: boolean;
-}
+export type MonthlyMetricRow = Record<string, number>;
+export type MonthlyPlanExecution = Record<string, boolean>;
 
 export interface ReportWorkshopRow {
   id: string;
@@ -47,6 +85,7 @@ export interface ChallengeItem {
 export interface SemesterReportData {
   id: string;
   title: string;
+  semesterKey: SemesterKey;
   semester: string;
   academicYear: string;
   submittedDate: string;
@@ -85,13 +124,7 @@ export interface SemesterReportData {
     adminMonthlyBeneficiaries: MonthlyMetricRow; // Q20 row 2
     teacherWorkshops: ReportWorkshopRow[]; // Q21
     adminWorkshops: ReportWorkshopRow[]; // Q22
-    eLearningLessonTeachersPercent: {
-      september: string;
-      october: string;
-      november: string;
-      december: string;
-      total: string;
-    }; // Q23
+    eLearningLessonTeachersPercent: Record<string, string> & { total: string }; // Q23
     labTabletLessonsCount: MonthlyMetricRow; // Q24
     teacherInitiatives: string[]; // Q25
   };
@@ -127,12 +160,42 @@ export interface SemesterReportData {
   };
 }
 
-export const SEMESTER_1_2026_2027_DOC_ID = 'semester_report_2026_2027_s1';
-const STORAGE_KEY = 'qstss_semester_report_2026_2027_s1_v1';
+export function getSemesterReportDocId(academicYear: string, semesterKey: SemesterKey): string {
+  const safeYear = academicYear.replace(/[^0-9-]/g, '-');
+  return `semester_report_${safeYear}_${semesterKey}`;
+}
+
+const LEGACY_S1_2627_DOC_ID = 'semester_report_2026_2027_s1';
+const STORAGE_PREFIX = 'qstss_semester_report_v2_';
+
+function makeZeroMonthRow(semesterKey: SemesterKey): MonthlyMetricRow {
+  const out: MonthlyMetricRow = {};
+  SEMESTER_CONFIG[semesterKey].months.forEach(m => {
+    out[m.key] = 0;
+  });
+  return out;
+}
+
+function makePlanRow(semesterKey: SemesterKey, defaultVal = false): MonthlyPlanExecution {
+  const out: MonthlyPlanExecution = {};
+  SEMESTER_CONFIG[semesterKey].months.forEach(m => {
+    out[m.key] = defaultVal;
+  });
+  return out;
+}
+
+function makePercentRow(semesterKey: SemesterKey): Record<string, string> & { total: string } {
+  const out: Record<string, string> & { total: string } = { total: '0%' };
+  SEMESTER_CONFIG[semesterKey].months.forEach(m => {
+    out[m.key] = '0%';
+  });
+  return out;
+}
 
 export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
-  id: SEMESTER_1_2026_2027_DOC_ID,
-  title: 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — الفصل الدراسي الأول ٢٠٢٦-٢٠٢٧',
+  id: getSemesterReportDocId('2026-2027', 's1'),
+  title: 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — الفصل الدراسي الأول 2026-2027',
+  semesterKey: 's1',
   semester: 'الفصل الدراسي الأول',
   academicYear: '2026-2027',
   submittedDate: '2026-12-08',
@@ -158,13 +221,13 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
 
   newTeachersDev: {
     newTeachersCount: 8,
-    monthlyHours: { september: 10, october: 10, november: 10, december: 0 },
-    monthlyBeneficiaries: { september: 8, october: 8, november: 8, december: 0 },
+    monthlyHours: { september: 10, october: 10, november: 10 },
+    monthlyBeneficiaries: { september: 8, october: 8, november: 8 },
   },
 
   staffDev: {
     totalTeachers: 65,
-    planExecution: { september: true, october: true, november: true, december: false },
+    planExecution: { september: true, october: true, november: true },
     teacherWorkshopDomains: [
       'استخدام التكنولوجيا في التخطيط والتعليم',
       'استخدام التكنولوجيا في التقييم والمتابعة',
@@ -184,10 +247,10 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       'Edpuzzle',
       'ClassPoint',
     ],
-    teacherMonthlyHours: { september: 8, october: 8, november: 4, december: 0 },
-    teacherMonthlyBeneficiaries: { september: 65, october: 65, november: 65, december: 0 },
-    adminMonthlyHours: { september: 2, october: 2, november: 1, december: 0 },
-    adminMonthlyBeneficiaries: { september: 20, october: 20, november: 20, december: 0 },
+    teacherMonthlyHours: { september: 8, october: 8, november: 4 },
+    teacherMonthlyBeneficiaries: { september: 65, october: 65, november: 65 },
+    adminMonthlyHours: { september: 2, october: 2, november: 1 },
+    adminMonthlyBeneficiaries: { september: 20, october: 20, november: 20 },
     teacherWorkshops: [
       { id: 'tw-1', order: 1, name: 'Edpuzzle - تطوير أدوات تقييم رقمية', date: '13/10/2026', category: 'تخصصية', hours: 2, attendees: 65 },
       { id: 'tw-2', order: 2, name: 'تنفيذ دروس رقمية تفاعلية', date: '15/10/2026', category: 'عامة', hours: 2, attendees: 65 },
@@ -210,10 +273,9 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       september: '6%',
       october: '6%',
       november: '7%',
-      december: '0',
       total: '25%',
     },
-    labTabletLessonsCount: { september: 100, october: 100, november: 100, december: 100 },
+    labTabletLessonsCount: { september: 100, october: 100, november: 100 },
     teacherInitiatives: [
       'Developed the Guide for Activating Technology Tools and published it to all members of the school community through the official platform (qstssdg.web.app).',
       '49 teachers earned the ClassPoint Certified Educator certificate after the certification workshop held at the school.',
@@ -230,8 +292,8 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       'الأمان الرقمي والوعي السيبراني',
       'المواطنة الرقمية',
     ],
-    monthlyHours: { september: 2, october: 1, november: 1, december: 0 },
-    monthlyBeneficiaries: { september: 48, october: 200, november: 200, december: 0 },
+    monthlyHours: { september: 2, october: 1, november: 1 },
+    monthlyBeneficiaries: { september: 48, october: 200, november: 200 },
     workshops: [
       { id: 'sw-1', order: 1, name: 'المهارات التقنية الأساسية', date: '2/9/2026', category: 'إثرائية', hours: 2, attendees: 48 },
       { id: 'sw-2', order: 2, name: 'الأمان الرقمي والوعي السيبراني', date: '7/10/2026', category: 'إثرائية', hours: 1, attendees: 200 },
@@ -253,9 +315,9 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
   parentsDev: {
     domains: ['المواطنة الرقمية'],
     otherDomains: ['أسرة واعية رقمياً'],
-    monthlyHours: { september: 0, october: 1, november: 0, december: 0 },
+    monthlyHours: { september: 0, october: 1, november: 0 },
     totalHours: 1,
-    monthlyBeneficiaries: { september: 0, october: 180, november: 0, december: 0 },
+    monthlyBeneficiaries: { september: 0, october: 180, november: 0 },
     totalBeneficiaries: 180,
     workshops: [
       { id: 'pw-1', order: 1, name: 'أسرة واعية رقمياً - المواطنة الرقمية', date: '11/10/2026', category: 'إثرائية', hours: 1, attendees: 180 },
@@ -307,16 +369,133 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
   },
 };
 
-export function sumMonthlyRow(row: MonthlyMetricRow): number {
-  return (Number(row.september) || 0) + (Number(row.october) || 0) + (Number(row.november) || 0) + (Number(row.december) || 0);
+export function createDefaultSemesterReport(
+  academicYear: string,
+  semesterKey: SemesterKey
+): SemesterReportData {
+  if (academicYear === '2026-2027' && semesterKey === 's1') {
+    return structuredClone(DEFAULT_SEMESTER_1_2026_2027_REPORT);
+  }
+
+  const cfg = SEMESTER_CONFIG[semesterKey];
+  return {
+    id: getSemesterReportDocId(academicYear, semesterKey),
+    title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${academicYear}`,
+    semesterKey,
+    semester: cfg.label,
+    academicYear,
+    submittedDate: new Date().toISOString().split('T')[0],
+
+    basicInfo: {
+      schoolName: 'قطر للعلوم والتكنولوجيا الثانوية للبنين',
+      coordinatorName: 'أحمد عادل طبيشات',
+      specialistName: 'حاكم مطاوع',
+      educationStage: 'ثانوي',
+      studentGender: 'بنين',
+      schoolType: 'تخصصية',
+      totalStudents: 281,
+      coordinatorsCount: 1,
+      selfDevTopics: [],
+      hasNewTeachers: true,
+    },
+
+    newTeachersDev: {
+      newTeachersCount: 8,
+      monthlyHours: makeZeroMonthRow(semesterKey),
+      monthlyBeneficiaries: makeZeroMonthRow(semesterKey),
+    },
+
+    staffDev: {
+      totalTeachers: 65,
+      planExecution: makePlanRow(semesterKey, false),
+      teacherWorkshopDomains: [
+        'استخدام التكنولوجيا في التخطيط والتعليم',
+        'استخدام التكنولوجيا في التقييم والمتابعة',
+        'استخدام الذكاء الاصطناعي لدعم التعليم والتعلم',
+      ],
+      teacherWorkshopOtherDomains: [],
+      teacherMonthlyHours: makeZeroMonthRow(semesterKey),
+      teacherMonthlyBeneficiaries: makeZeroMonthRow(semesterKey),
+      adminMonthlyHours: makeZeroMonthRow(semesterKey),
+      adminMonthlyBeneficiaries: makeZeroMonthRow(semesterKey),
+      teacherWorkshops: [],
+      adminWorkshops: [],
+      eLearningLessonTeachersPercent: makePercentRow(semesterKey),
+      labTabletLessonsCount: makeZeroMonthRow(semesterKey),
+      teacherInitiatives: [],
+    },
+
+    studentsDev: {
+      domains: [
+        'المهارات التقنية الأساسية',
+        'الأمان الرقمي والوعي السيبراني',
+        'المواطنة الرقمية',
+      ],
+      monthlyHours: makeZeroMonthRow(semesterKey),
+      monthlyBeneficiaries: makeZeroMonthRow(semesterKey),
+      workshops: [],
+      initiatives: [],
+    },
+
+    parentsDev: {
+      domains: ['المواطنة الرقمية'],
+      otherDomains: ['أسرة واعية رقمياً'],
+      monthlyHours: makeZeroMonthRow(semesterKey),
+      totalHours: 0,
+      monthlyBeneficiaries: makeZeroMonthRow(semesterKey),
+      totalBeneficiaries: 0,
+      workshops: [],
+      hasLeadingPractice: false,
+    },
+
+    additionalInfo: {
+      challenges: [],
+      extraTasks: [],
+      motivations: [
+        'تم تكريم المعلمين على التفعيل الجيد للحلول الإلكترونية',
+        'تم تكريم الطلبة على التفعيل الجيد للحلول الإلكترونية',
+      ],
+      qesEndOfSemesterReportIssued: false,
+    },
+  };
 }
 
-export async function loadSemesterReport(): Promise<SemesterReportData> {
+export function sumMonthlyRow(row: MonthlyMetricRow, semesterKey: SemesterKey): number {
+  const months = SEMESTER_CONFIG[semesterKey].months;
+  return months.reduce((sum, m) => sum + (Number(row?.[m.key]) || 0), 0);
+}
+
+function normalizeLoadedReport(
+  raw: SemesterReportData,
+  academicYear: string,
+  semesterKey: SemesterKey
+): SemesterReportData {
+  const cfg = SEMESTER_CONFIG[semesterKey];
+  return {
+    ...raw,
+    id: getSemesterReportDocId(academicYear, semesterKey),
+    academicYear,
+    semesterKey,
+    semester: cfg.label,
+    title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${academicYear}`,
+  };
+}
+
+export async function loadSemesterReport(
+  academicYear: string,
+  semesterKey: SemesterKey
+): Promise<SemesterReportData> {
+  const docId = getSemesterReportDocId(academicYear, semesterKey);
+
   try {
     const docs = await getCollection<SemesterReportData>(COLLECTIONS.semesterReports);
-    const found = docs.find((d: SemesterReportData) => d.id === SEMESTER_1_2026_2027_DOC_ID);
+    const found =
+      docs.find((d: SemesterReportData) => d.id === docId) ||
+      (academicYear === '2026-2027' && semesterKey === 's1'
+        ? docs.find((d: SemesterReportData) => d.id === LEGACY_S1_2627_DOC_ID)
+        : undefined);
     if (found && found.basicInfo && found.staffDev) {
-      return found;
+      return normalizeLoadedReport(found, academicYear, semesterKey);
     }
   } catch (err) {
     console.warn('Error loading semester report from Firestore:', err);
@@ -324,17 +503,19 @@ export async function loadSemesterReport(): Promise<SemesterReportData> {
 
   if (typeof window !== 'undefined') {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(`${STORAGE_PREFIX}${docId}`);
       if (raw) {
         const parsed = JSON.parse(raw) as SemesterReportData;
-        if (parsed && parsed.basicInfo && parsed.staffDev) return parsed;
+        if (parsed && parsed.basicInfo && parsed.staffDev) {
+          return normalizeLoadedReport(parsed, academicYear, semesterKey);
+        }
       }
     } catch {
       // ignore
     }
   }
 
-  return structuredClone(DEFAULT_SEMESTER_1_2026_2027_REPORT);
+  return createDefaultSemesterReport(academicYear, semesterKey);
 }
 
 export async function saveSemesterReport(report: SemesterReportData): Promise<boolean> {
@@ -343,22 +524,31 @@ export async function saveSemesterReport(report: SemesterReportData): Promise<bo
     return false;
   }
 
+  const docId = getSemesterReportDocId(report.academicYear, report.semesterKey);
+  const cfg = SEMESTER_CONFIG[report.semesterKey];
   const payload: SemesterReportData = {
     ...report,
-    id: SEMESTER_1_2026_2027_DOC_ID,
+    id: docId,
+    semester: cfg.label,
+    title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${report.academicYear}`,
     updatedAt: new Date().toISOString(),
   };
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(`${STORAGE_PREFIX}${docId}`, JSON.stringify(payload));
     } catch {
       // ignore
     }
   }
 
   try {
-    await saveCollection(COLLECTIONS.semesterReports, [payload]);
+    const existing = await getCollection<SemesterReportData>(COLLECTIONS.semesterReports).catch(() => []);
+    const merged = [
+      ...existing.filter(d => d.id !== docId && !(report.academicYear === '2026-2027' && report.semesterKey === 's1' && d.id === LEGACY_S1_2627_DOC_ID)),
+      payload,
+    ];
+    await saveCollection(COLLECTIONS.semesterReports, merged);
     return true;
   } catch (err) {
     console.warn('Failed to sync semester report to Firestore:', err);
