@@ -59,6 +59,8 @@ export interface SelfDevTopicItem {
   order: number;
   hours: number;
   topic: string;
+  sourceKey?: string;
+  isAutoSynced?: boolean;
 }
 
 export type MonthlyMetricRow = Record<string, number>;
@@ -72,6 +74,36 @@ export interface ReportWorkshopRow {
   category: string;
   hours: number;
   attendees: number;
+  sourceKey?: string;
+  isAutoSynced?: boolean;
+}
+
+export interface SemesterSyncSourceCounts {
+  teachers: number;
+  students: number;
+  workshopsTotal: number;
+  teacherWorkshops: number;
+  adminWorkshops: number;
+  studentWorkshops: number;
+  parentWorkshops: number;
+  newTeacherWorkshops: number;
+  individualPdRecords: number;
+  selfDevRecords: number;
+  modelLessons: number;
+  lmsEvaluations: number;
+  meeeCertified: number;
+  achievements: number;
+  eventsMeetings: number;
+  distanceLearning: number;
+  smsCampaigns: number;
+}
+
+export interface SemesterSyncMeta {
+  lastSyncedAt: string;
+  autoSyncEnabled: boolean;
+  sourceCounts: SemesterSyncSourceCounts;
+  syncedItemsAdded: number;
+  syncedItemsUpdated: number;
 }
 
 export interface ChallengeItem {
@@ -90,6 +122,9 @@ export interface SemesterReportData {
   academicYear: string;
   submittedDate: string;
   updatedAt?: string;
+  syncMeta?: SemesterSyncMeta;
+  excludedSourceKeys?: string[];
+  syncedTextRefs?: Record<string, { bucket: 'teacherInitiatives' | 'studentInitiatives' | 'extraTasks'; text: string }>;
 
   // Section 1: معلومات أساسية (Q1 - Q13)
   basicInfo: {

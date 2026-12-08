@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -13,6 +13,7 @@ import {
 import * as XLSX from 'xlsx';
 import { ACADEMIC_YEARS, isSuperAdmin } from '@/lib/data';
 import type { User } from '@/lib/data';
+import { COLLECTIONS } from '@/lib/firestoreDb';
 import {
   SEMESTER_CONFIG,
   createDefaultSemesterReport,
@@ -25,7 +26,9 @@ import type {
   SemesterReportData,
   MonthlyMetricRow,
   ReportWorkshopRow,
+  SemesterSyncSourceCounts,
 } from '@/lib/semesterReportData';
+import { syncSemesterReportWithSystem } from '@/lib/semesterReportSync';
 import { printSemesterReport } from '@/lib/semesterReportPrinter';
 
 interface Props {
@@ -55,10 +58,18 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
     createDefaultSemesterReport(propYear && propYear !== 'all' ? propYear : '2026-2027', 's1')
   );
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncCounts, setSyncCounts] = useState<SemesterSyncSourceCounts | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<SectionTab>('all');
   const [toast, setToast] = useState<string | null>(null);
+
+  const editModeRef = useRef(editMode);
+  useEffect(() => {
+    editModeRef.current = editMode;
+  }, [editMode]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -72,16 +83,72 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
     }
   }, [propYear]);
 
-  // Load report whenever (reportYear, semesterKey) changes
+  // Execute live sync with all LMS system modules
+  const runLiveSync = useCallback(
+    async (
+      yearToSync: string,
+      semToSync: SemesterKey,
+      opts?: { showFeedback?: boolean; baseOverride?: SemesterReportData; includeHistoricalS1Seeds?: boolean }
+    ) => {
+      setSyncing(true);
+      try {
+        const base = opts?.baseOverride || (await loadSemesterReport(yearToSync, semToSync));
+        const res = await syncSemesterReportWithSystem(base, yearToSync, semToSync, {
+          includeHistoricalS1Seeds: opts?.includeHistoricalS1Seeds,
+        });
+        setReport(res.report);
+        if (!editModeRef.current) {
+          setDraft(structuredClone(res.report));
+        }
+        setSyncCounts(res.sourceCounts);
+        setLastSyncedAt(res.report.syncMeta?.lastSyncedAt || new Date().toISOString());
+
+        if (isAdmin && res.hasChanges) {
+          await saveSemesterReport(res.report);
+        }
+
+        if (opts?.showFeedback) {
+          const msg =
+            res.addedCount > 0 || res.updatedCount > 0
+              ? `✅ تمت المزامنة المباشرة: إضافة (${res.addedCount}) وتحديث (${res.updatedCount}) بنداً من النظام`
+              : `✅ كافة بيانات ${SEMESTER_CONFIG[semToSync].label} (${yearToSync}) متزامنة ومحدثة بالكامل`;
+          showToast(msg);
+        }
+      } catch (err) {
+        console.warn('Semester report live sync error:', err);
+        if (opts?.showFeedback) {
+          showToast('⚠️ تعذّر إكمال المزامنة التلقائية، تم عرض آخر نسخة محفوظة');
+        }
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [isAdmin]
+  );
+
+  // Load report & immediately run live sync whenever (reportYear, semesterKey) changes
   useEffect(() => {
     let active = true;
     setLoading(true);
     setEditMode(false);
     loadSemesterReport(reportYear, semesterKey)
-      .then(data => {
+      .then(async data => {
         if (!active) return;
         setReport(data);
         setDraft(structuredClone(data));
+        if (data.syncMeta?.sourceCounts) {
+          setSyncCounts(data.syncMeta.sourceCounts);
+          setLastSyncedAt(data.syncMeta.lastSyncedAt || null);
+        }
+        const res = await syncSemesterReportWithSystem(data, reportYear, semesterKey);
+        if (!active) return;
+        setReport(res.report);
+        setDraft(structuredClone(res.report));
+        setSyncCounts(res.sourceCounts);
+        setLastSyncedAt(res.report.syncMeta?.lastSyncedAt || new Date().toISOString());
+        if (isAdmin && res.hasChanges) {
+          saveSemesterReport(res.report).catch(() => {});
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -89,7 +156,41 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
     return () => {
       active = false;
     };
-  }, [reportYear, semesterKey]);
+  }, [reportYear, semesterKey, isAdmin]);
+
+  // Continuous real-time listener: re-sync whenever ANY system module updates data
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const triggerDebouncedSync = (evt?: Event) => {
+      // Ignore events from semester_reports itself to avoid loops
+      const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
+      if (customEvt?.detail?.collection === COLLECTIONS.semesterReports) return;
+      // Pause live overwrite while admin is actively editing inline
+      if (editModeRef.current) return;
+
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        runLiveSync(reportYear, semesterKey, { showFeedback: false });
+      }, 600);
+    };
+
+    window.addEventListener('qstss_data_updated', triggerDebouncedSync);
+    window.addEventListener('qstss_self_development_updated', triggerDebouncedSync);
+    window.addEventListener('qstss_events_meetings_updated', triggerDebouncedSync);
+    window.addEventListener('qstss_distance_learning_updated', triggerDebouncedSync);
+    window.addEventListener('storage', triggerDebouncedSync);
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      window.removeEventListener('qstss_data_updated', triggerDebouncedSync);
+      window.removeEventListener('qstss_self_development_updated', triggerDebouncedSync);
+      window.removeEventListener('qstss_events_meetings_updated', triggerDebouncedSync);
+      window.removeEventListener('qstss_distance_learning_updated', triggerDebouncedSync);
+      window.removeEventListener('storage', triggerDebouncedSync);
+    };
+  }, [reportYear, semesterKey, runLiveSync]);
 
   const current = editMode ? draft : report;
   const semCfg = SEMESTER_CONFIG[semesterKey];
@@ -414,7 +515,25 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                         style={{ padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
                       />
                     ) : (
-                      w.name
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span>{w.name}</span>
+                        {w.isAutoSynced && (
+                          <span
+                            title="تمت مزامنة هذه الورشة تلقائياً من صفحة التطوير المهني"
+                            style={{
+                              background: '#ECFDF5',
+                              color: '#047857',
+                              border: '1px solid #A7F3D0',
+                              padding: '0.06rem 0.42rem',
+                              borderRadius: '999px',
+                              fontSize: '0.64rem',
+                              fontWeight: 800,
+                            }}
+                          >
+                            🔄 متزامن
+                          </span>
+                        )}
+                      </span>
                     )}
                   </td>
                   <td style={{ padding: '0.5rem', textAlign: 'center', color: '#475569', direction: 'ltr' }}>
@@ -488,7 +607,15 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                     <td style={{ padding: '0.5rem', textAlign: 'center' }}>
                       <button
                         type="button"
-                        onClick={() => onUpdateList(list.filter(x => x.id !== w.id))}
+                        onClick={() => {
+                          if (w.sourceKey) {
+                            setDraft(prev => ({
+                              ...prev,
+                              excludedSourceKeys: Array.from(new Set([...(prev.excludedSourceKeys || []), w.sourceKey!])),
+                            }));
+                          }
+                          onUpdateList(list.filter(x => x.id !== w.id));
+                        }}
                         style={{ background: '#FEE2E2', color: '#991B1B', border: 'none', borderRadius: '6px', padding: '0.25rem 0.5rem', fontWeight: 800, cursor: 'pointer', fontSize: '0.72rem' }}
                       >
                         حذف
@@ -828,6 +955,122 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
         </div>
       </div>
 
+      {/* ─── LIVE SYSTEM SYNCHRONIZATION STATUS BAR ──────────────────────── */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #ECFDF5 0%, #F0F9FF 100%)',
+          borderRadius: '14px',
+          padding: '0.85rem 1.15rem',
+          border: '1px solid #A7F3D0',
+          marginBottom: '1.25rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.65rem',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                background: '#059669',
+                color: '#ffffff',
+                padding: '0.22rem 0.7rem',
+                borderRadius: '999px',
+                fontSize: '0.73rem',
+                fontWeight: 900,
+              }}
+            >
+              <span>{syncing ? '⏳' : '🟢'}</span>
+              <span>{syncing ? 'جاري المزامنة المباشرة مع النظام...' : 'المزامنة التلقائية الدائمة مفعّلة'}</span>
+            </span>
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#065F46' }}>
+              كافة المدخلات خلال <strong>{semCfg.label} ({semCfg.periodLabel})</strong> ترتبط وتُحدَّث تلقائياً في التقرير الفصلي
+            </span>
+            {lastSyncedAt && (
+              <span style={{ fontSize: '0.7rem', color: '#475569', fontWeight: 700 }}>
+                · آخر تحديث:{' '}
+                {new Date(lastSyncedAt).toLocaleTimeString('ar-QA', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={syncing || editMode}
+            onClick={() => runLiveSync(reportYear, semesterKey, { showFeedback: true })}
+            style={{
+              background: syncing ? '#94A3B8' : '#0F2044',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '9px',
+              padding: '0.42rem 0.9rem',
+              fontSize: '0.76rem',
+              fontWeight: 800,
+              cursor: syncing || editMode ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              opacity: editMode ? 0.55 : 1,
+            }}
+            title={editMode ? 'احفظ التعديلات اليدوية أولاً لتشغيل المزامنة' : 'مزامنة كافة صفحات النظام الآن'}
+          >
+            <span>🔄</span>
+            <span>{syncing ? 'جاري المزامنة...' : 'مزامنة الآن'}</span>
+          </button>
+        </div>
+
+        {syncCounts && (
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {[
+              { icon: '🏫', label: 'الورش التدريبية', count: syncCounts.workshopsTotal },
+              { icon: '👤', label: 'التدريب الفردي', count: syncCounts.individualPdRecords },
+              { icon: '📚', label: 'التطوير الذاتي', count: syncCounts.selfDevRecords },
+              { icon: '💻', label: 'حصص التعليم الإلكتروني', count: syncCounts.modelLessons },
+              { icon: '📝', label: 'تقييمات QES', count: syncCounts.lmsEvaluations },
+              { icon: '🏅', label: 'شهادات MEEE', count: syncCounts.meeeCertified },
+              { icon: '🌟', label: 'الإنجازات', count: syncCounts.achievements },
+              { icon: '📅', label: 'الفعاليات والاجتماعات', count: syncCounts.eventsMeetings },
+              { icon: '🌐', label: 'التعلم عن بعد', count: syncCounts.distanceLearning },
+              { icon: '📱', label: 'رسائل SMS', count: syncCounts.smsCampaigns },
+            ].map(src => (
+              <span
+                key={src.label}
+                style={{
+                  background: src.count > 0 ? '#ffffff' : 'rgba(255,255,255,0.55)',
+                  border: `1px solid ${src.count > 0 ? '#BAE6FD' : '#E2E8F0'}`,
+                  color: src.count > 0 ? '#0F2044' : '#64748B',
+                  padding: '0.18rem 0.58rem',
+                  borderRadius: '8px',
+                  fontSize: '0.71rem',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                }}
+              >
+                <span>{src.icon}</span>
+                <span>{src.label}:</span>
+                <strong style={{ color: src.count > 0 ? '#0284C7' : '#94A3B8' }}>{src.count}</strong>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
       {loading ? (
         <div style={{ padding: '3rem', textAlign: 'center', color: '#64748B', fontWeight: 700 }}>
           ⏳ جاري تحميل بيانات تقرير {semCfg.label} ({reportYear})...
@@ -1120,7 +1363,26 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                                   }
                                 />
                               ) : (
-                                item.topic
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                  <span>{item.topic}</span>
+                                  {item.isAutoSynced && (
+                                    <span
+                                      title="تمت مزامنة هذا البرنامج تلقائياً من صفحة التطوير الذاتي"
+                                      style={{
+                                        background: '#ECFDF5',
+                                        color: '#047857',
+                                        border: '1px solid #A7F3D0',
+                                        padding: '0.06rem 0.42rem',
+                                        borderRadius: '999px',
+                                        fontSize: '0.64rem',
+                                        fontWeight: 800,
+                                        direction: 'rtl',
+                                      }}
+                                    >
+                                      🔄 متزامن
+                                    </span>
+                                  )}
+                                </span>
                               )}
                             </td>
                             {editMode && (
@@ -1130,6 +1392,9 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                                   onClick={() =>
                                     setDraft(prev => ({
                                       ...prev,
+                                      excludedSourceKeys: item.sourceKey
+                                        ? Array.from(new Set([...(prev.excludedSourceKeys || []), item.sourceKey]))
+                                        : prev.excludedSourceKeys,
                                       basicInfo: {
                                         ...prev.basicInfo,
                                         selfDevTopics: prev.basicInfo.selfDevTopics.filter(x => x.id !== item.id),
@@ -1635,13 +1900,21 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setDraft(prev => ({
-                                    ...prev,
-                                    staffDev: {
-                                      ...prev.staffDev,
-                                      teacherInitiatives: prev.staffDev.teacherInitiatives.filter((_, i) => i !== idx),
-                                    },
-                                  }))
+                                  setDraft(prev => {
+                                    const matchingKeys = Object.entries(prev.syncedTextRefs || {})
+                                      .filter(([, ref]) => ref.bucket === 'teacherInitiatives' && ref.text === init)
+                                      .map(([k]) => k);
+                                    return {
+                                      ...prev,
+                                      excludedSourceKeys: matchingKeys.length
+                                        ? Array.from(new Set([...(prev.excludedSourceKeys || []), ...matchingKeys]))
+                                        : prev.excludedSourceKeys,
+                                      staffDev: {
+                                        ...prev.staffDev,
+                                        teacherInitiatives: prev.staffDev.teacherInitiatives.filter((_, i) => i !== idx),
+                                      },
+                                    };
+                                  })
                                 }
                                 style={{ background: '#FEE2E2', color: '#991B1B', border: 'none', borderRadius: '6px', padding: '0.25rem 0.5rem', fontWeight: 800, cursor: 'pointer', fontSize: '0.72rem' }}
                               >
@@ -1810,13 +2083,21 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setDraft(prev => ({
-                                    ...prev,
-                                    studentsDev: {
-                                      ...prev.studentsDev,
-                                      initiatives: prev.studentsDev.initiatives.filter((_, i) => i !== idx),
-                                    },
-                                  }))
+                                  setDraft(prev => {
+                                    const matchingKeys = Object.entries(prev.syncedTextRefs || {})
+                                      .filter(([, ref]) => ref.bucket === 'studentInitiatives' && ref.text === init)
+                                      .map(([k]) => k);
+                                    return {
+                                      ...prev,
+                                      excludedSourceKeys: matchingKeys.length
+                                        ? Array.from(new Set([...(prev.excludedSourceKeys || []), ...matchingKeys]))
+                                        : prev.excludedSourceKeys,
+                                      studentsDev: {
+                                        ...prev.studentsDev,
+                                        initiatives: prev.studentsDev.initiatives.filter((_, i) => i !== idx),
+                                      },
+                                    };
+                                  })
                                 }
                                 style={{ background: '#FEE2E2', color: '#991B1B', border: 'none', borderRadius: '6px', padding: '0.25rem 0.5rem', fontWeight: 800, cursor: 'pointer', fontSize: '0.72rem' }}
                               >
@@ -2183,13 +2464,21 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                           <button
                             type="button"
                             onClick={() =>
-                              setDraft(prev => ({
-                                ...prev,
-                                additionalInfo: {
-                                  ...prev.additionalInfo,
-                                  extraTasks: prev.additionalInfo.extraTasks.filter((_, idx) => idx !== i),
-                                },
-                              }))
+                              setDraft(prev => {
+                                const matchingKeys = Object.entries(prev.syncedTextRefs || {})
+                                  .filter(([, ref]) => ref.bucket === 'extraTasks' && ref.text === t)
+                                  .map(([k]) => k);
+                                return {
+                                  ...prev,
+                                  excludedSourceKeys: matchingKeys.length
+                                    ? Array.from(new Set([...(prev.excludedSourceKeys || []), ...matchingKeys]))
+                                    : prev.excludedSourceKeys,
+                                  additionalInfo: {
+                                    ...prev.additionalInfo,
+                                    extraTasks: prev.additionalInfo.extraTasks.filter((_, idx) => idx !== i),
+                                  },
+                                };
+                              })
                             }
                             style={{ background: '#FEE2E2', color: '#991B1B', border: 'none', borderRadius: '6px', padding: '0.2rem 0.45rem', fontWeight: 800, cursor: 'pointer', fontSize: '0.7rem' }}
                           >

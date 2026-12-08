@@ -2,6 +2,8 @@
 import { useState, useEffect } from 'react';
 import { SCHOOL_NAME, ACADEMIC_YEARS, isSuperAdmin, isTeacherUser } from '@/lib/data';
 import type { User } from '@/lib/data';
+import { COLLECTIONS } from '@/lib/firestoreDb';
+import { backgroundSyncSemesterReports } from '@/lib/semesterReportSync';
 import Dashboard from './pages/Dashboard';
 import TeachersPage from './pages/TeachersPage';
 import EvaluationPage from './pages/EvaluationPage';
@@ -58,6 +60,37 @@ export default function AppShell({ user, onLogout }: Props) {
 
   const isEnTeacher = (isTeacher || page === 'profile') && teacherLang === 'en';
   const isAdmin = isSuperAdmin(user);
+
+  // Continuous background auto-sync: whenever ANY module updates data during the semester,
+  // automatically synchronize the Semester Report in Firestore & localStorage (debounced)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAdmin || isTeacher) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const handleSystemDataChange = (evt?: Event) => {
+      const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
+      // Skip self-updates from semester_reports to prevent sync loops
+      if (customEvt?.detail?.collection === COLLECTIONS.semesterReports) return;
+
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        backgroundSyncSemesterReports(selectedYear).catch(() => {});
+      }, 1500);
+    };
+
+    window.addEventListener('qstss_data_updated', handleSystemDataChange);
+    window.addEventListener('qstss_self_development_updated', handleSystemDataChange);
+    window.addEventListener('qstss_events_meetings_updated', handleSystemDataChange);
+    window.addEventListener('qstss_distance_learning_updated', handleSystemDataChange);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('qstss_data_updated', handleSystemDataChange);
+      window.removeEventListener('qstss_self_development_updated', handleSystemDataChange);
+      window.removeEventListener('qstss_events_meetings_updated', handleSystemDataChange);
+      window.removeEventListener('qstss_distance_learning_updated', handleSystemDataChange);
+    };
+  }, [isAdmin, isTeacher, selectedYear]);
 
   const nav: { id: Page; label: string; icon: string; show: boolean }[] = [
     { id:'dashboard',  label:'لوحة المؤشرات',  icon:'📊', show:!isTeacher },
