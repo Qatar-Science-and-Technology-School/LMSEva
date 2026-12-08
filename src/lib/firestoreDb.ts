@@ -39,6 +39,7 @@ export const COLLECTIONS = {
   selfDevelopment: 'self_development',
   teacherDistanceLessons: 'teacher_distance_lessons',
   teacherFeedbacks: 'teacher_feedbacks',
+  semesterReports: 'semester_reports',
 } as const;
 
 export const LEGACY_LOCAL_STORAGE_KEYS: Record<string, readonly string[]> = {
@@ -75,6 +76,8 @@ export const LEGACY_LOCAL_STORAGE_KEYS: Record<string, readonly string[]> = {
   teacher_distance_lessons: ['qstss_teacher_distance_lessons_v1', 'teacher_distance_lessons'],
   teacherFeedbacks: ['qstss_teacher_feedbacks_v1', 'teacher_feedbacks'],
   teacher_feedbacks: ['qstss_teacher_feedbacks_v1', 'teacher_feedbacks'],
+  semesterReports: ['qstss_semester_report_2026_2027_s1_v1', 'semester_reports'],
+  semester_reports: ['qstss_semester_report_2026_2027_s1_v1', 'semester_reports'],
 };
 
 type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];

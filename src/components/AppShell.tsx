@@ -18,9 +18,10 @@ import ClassSubjectAnalysisPage from './pages/ClassSubjectAnalysisPage';
 import EventsMeetingsPage from './pages/EventsMeetingsPage';
 import OperationalPlanPage from './pages/OperationalPlanPage';
 import DistanceLearningPage from './pages/DistanceLearningPage';
+import SemesterReportPage from './pages/SemesterReportPage';
 import type { TeacherProfileTab } from './pages/TeacherProfilePage';
 
-type Page = 'dashboard'|'operational_plan'|'teachers'|'evaluation'|'class_analysis'|'model_lessons'|'events_meetings'|'distance_learning'|'profile'|'analytics'|'reports'|'settings'|'takreem'|'achievements'|'professional_development'|'elearning_sms';
+type Page = 'dashboard'|'operational_plan'|'teachers'|'evaluation'|'class_analysis'|'model_lessons'|'events_meetings'|'distance_learning'|'profile'|'analytics'|'reports'|'semester_report'|'settings'|'takreem'|'achievements'|'professional_development'|'elearning_sms';
 
 interface Props { user: User; onLogout: () => void; }
 
@@ -73,6 +74,7 @@ export default function AppShell({ user, onLogout }: Props) {
     { id:'elearning_sms', label:'E-Learning SMS', icon:'📱', show:!isTeacher },
     { id:'analytics',  label:'التحليلات',       icon:'📈', show:!isTeacher },
     { id:'reports',    label:'التقارير',        icon:'📋', show:!isTeacher },
+    { id:'semester_report', label:'التقرير الفصلي ٢٠٢٦-٢٠٢٧', icon:'📑', show:!isTeacher },
     { id:'settings',   label:'الإعدادات',       icon:'⚙️', show:isAdmin && !isTeacher },
   ];
 
@@ -92,6 +94,8 @@ export default function AppShell({ user, onLogout }: Props) {
     ? isEnTeacher
       ? `Teacher Self-Service Portal — ${activeTeacherTabObj?.labelEn || 'My Portfolio'}`
       : `بوابة المعلم الذاتية — ${activeTeacherTabObj?.label || 'ملفي المهني'}`
+    : page === 'semester_report'
+    ? 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية الفصل الدراسي الأول ٢٠٢٦-٢٠٢٧'
     : page === 'profile' && isEnTeacher
     ? 'Teacher Professional Portfolio'
     : nav.find(n => n.id === page)?.label || 'ملف المعلم المهني';
@@ -336,6 +340,7 @@ export default function AppShell({ user, onLogout }: Props) {
               {page === 'takreem'    && <TakreemPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
               {page === 'analytics'  && <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
               {page === 'reports'    && <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />}
+              {page === 'semester_report' && <SemesterReportPage currentUser={user} selectedYear={selectedYear} />}
               {page === 'achievements' && <AchievementsPage currentUser={user} onNavigate={setPage} selectedYear={selectedYear} />}
               {page === 'professional_development' && <ProfessionalDevelopmentPage currentUser={user} selectedYear={selectedYear} onViewTeacher={goProfile} />}
               {page === 'elearning_sms' && <ElearningSmsPage currentUser={user} selectedYear={selectedYear} />}
