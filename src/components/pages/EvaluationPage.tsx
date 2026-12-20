@@ -26,6 +26,7 @@ import {
   generateNovember2026Evaluations,
   OCTOBER_2026_LMS_TEACHERS,
   NOVEMBER_2026_LMS_TEACHERS,
+  SEMESTER1_2026_TEACHERS,
   isExcludedTeacher,
   isSuperAdmin,
   getRealCurrentMonthName,
@@ -1007,6 +1008,11 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
     setSyncSuccessMsg('');
     try {
       const activeMonthName = month || 'نوفمبر';
+      if (activeMonthName === 'ديسمبر') {
+        alert('بيانات التقرير الشامل الفصلي (19 ديسمبر 2026 — 137 مادة / 35 معلماً) مدمجة بالكامل في تبويب «تقرير المنصة» وصفحة «تحليل الشعب والمواد»، بينما تبقى التقييمات الشهرية المنفصلة لأشهر سبتمبر وأكتوبر ونوفمبر.');
+        setIsSyncingEvals(false);
+        return;
+      }
       const generated =
         activeMonthName === 'نوفمبر'
           ? generateNovember2026Evaluations(teachers)
@@ -1036,9 +1042,11 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   }
 
   function handleExportActiveReportToExcel() {
-    const activeMonthName = month || 'نوفمبر';
+    const activeMonthName = month || 'ديسمبر';
     const teacherRecords =
-      activeMonthName === 'نوفمبر'
+      activeMonthName === 'ديسمبر'
+        ? SEMESTER1_2026_TEACHERS
+        : activeMonthName === 'نوفمبر'
         ? NOVEMBER_2026_LMS_TEACHERS
         : activeMonthName === 'أكتوبر'
         ? OCTOBER_2026_LMS_TEACHERS

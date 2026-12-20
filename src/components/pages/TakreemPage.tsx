@@ -21,6 +21,12 @@ import {
   NOVEMBER_DEPARTMENT_CHAMPIONS_10,
   NOVEMBER_SECTIONS_LMS_STATS,
   NOVEMBER_2026_LMS_TEACHERS,
+  SEMESTER1_2026_TOP_10_TEACHERS,
+  SEMESTER1_2026_DEPARTMENT_CHAMPIONS,
+  SEMESTER1_2026_SECTIONS_STATS,
+  SEMESTER1_2026_TOP_10_STUDENTS,
+  SEMESTER1_2026_STUDENT_CUMULATIVE_LEADERS,
+  SEMESTER1_2026_LEADERBOARD_POLICY_NOTE,
   isSuperAdmin,
   getRealCurrentMonthName,
   isMonthCertified,
@@ -38,7 +44,7 @@ interface Props {
 }
 
 // Available months
-const APPROVED_MONTHS = ['سبتمبر', 'أكتوبر', 'نوفمبر', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'];
+const APPROVED_MONTHS = ['سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'];
 
 // Top 10 Department Champions (One Best Teacher from Each of the 10 Departments based on official 27 Sep 2026 report)
 export const DEPARTMENT_CHAMPIONS_10 = [
@@ -167,9 +173,11 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
   const [selMonth, setSelMonth] = useState(() => getRealCurrentMonthName());
   const isSep = selMonth === 'سبتمبر';
   const isOct = selMonth === 'أكتوبر';
-  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : NOVEMBER_TOP_10_INDEX_TEACHERS;
-  const activeDeptChampions = isSep ? DEPARTMENT_CHAMPIONS_10 : isOct ? OCTOBER_DEPARTMENT_CHAMPIONS_10 : NOVEMBER_DEPARTMENT_CHAMPIONS_10;
-  const activeTopSections = isSep ? SECTIONS_LMS_STATS.slice(0, 5) : isOct ? OCTOBER_SECTIONS_LMS_STATS.slice(0, 5) : NOVEMBER_SECTIONS_LMS_STATS.slice(0, 5);
+  const isNov = selMonth === 'نوفمبر';
+  const isS1 = selMonth === 'ديسمبر';
+  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : isNov ? NOVEMBER_TOP_10_INDEX_TEACHERS : SEMESTER1_2026_TOP_10_TEACHERS;
+  const activeDeptChampions = isSep ? DEPARTMENT_CHAMPIONS_10 : isOct ? OCTOBER_DEPARTMENT_CHAMPIONS_10 : isNov ? NOVEMBER_DEPARTMENT_CHAMPIONS_10 : SEMESTER1_2026_DEPARTMENT_CHAMPIONS;
+  const activeTopSections = isSep ? SECTIONS_LMS_STATS.slice(0, 5) : isOct ? OCTOBER_SECTIONS_LMS_STATS.slice(0, 5) : isNov ? NOVEMBER_SECTIONS_LMS_STATS.slice(0, 5) : SEMESTER1_2026_SECTIONS_STATS.slice(0, 5);
   const [selDept, setSelDept] = useState('');
   const [search, setSearch] = useState('');
   const [selPerf, setSelPerf] = useState('');
@@ -594,13 +602,13 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
               >
                 {APPROVED_MONTHS.map(m => (
                   <option key={m} value={m} style={{ color: '#0F2044', fontWeight: 700 }}>
-                    شهر {m} {m === 'نوفمبر' ? '(المعتمد - أحدث تقرير)' : (m === 'أكتوبر' || m === 'سبتمبر') ? '(المعتمد)' : ''}
+                    {m === 'ديسمبر' ? 'ديسمبر — الفصل الأول الشامل (المعتمد - 19 ديسمبر)' : `شهر ${m} ${(m === 'نوفمبر' || m === 'أكتوبر' || m === 'سبتمبر') ? '(المعتمد)' : ''}`}
                   </option>
                 ))}
               </select>
               <span
                 style={{
-                  background: (selMonth === 'سبتمبر' || selMonth === 'أكتوبر' || selMonth === 'نوفمبر') ? '#10B981' : '#F59E0B',
+                  background: (selMonth === 'سبتمبر' || selMonth === 'أكتوبر' || selMonth === 'نوفمبر' || selMonth === 'ديسمبر') ? '#10B981' : '#F59E0B',
                   color: '#fff',
                   fontSize: '0.7rem',
                   fontWeight: 800,
@@ -865,10 +873,16 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
                   <span>📜</span> طباعة جميع شهادات العشرة الأوائل (A4)
                 </button>
                 <span style={{ background: '#FEF3C7', color: '#92400E', padding: '0.3rem 0.75rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 800 }}>
-                  10 معلمين متميزين
+                  {isS1 ? `${activeTop10.length} معلمين متميزين (القسم 07)` : `${activeTop10.length} معلمين متميزين`}
                 </span>
               </div>
             </div>
+
+            {isS1 && (
+              <div style={{ background: '#FFF7ED', border: '1px solid #FDBA74', borderRight: '4px solid #8A1538', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1rem', fontSize: '0.8rem', color: '#7C2D12', lineHeight: 1.6 }}>
+                <strong>📌 سياسة التكريم المعتمدة للفصل الأول:</strong> {SEMESTER1_2026_LEADERBOARD_POLICY_NOTE}
+              </div>
+            )}
 
             {/* Top 10 Cards Grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -1172,6 +1186,48 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
                 </tbody>
               </table>
             </div>
+
+            {isS1 && (
+              <div style={{ marginTop: '1.5rem', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRight: '4px solid #8A1538', borderRadius: '12px', padding: '1rem 1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 900, color: '#0F2044' }}>
+                      🌟 لوحة شرف الطلبة — أفضل 10 طلاب في لوحة صدارة الطالب (دورة 13 ديسمبر 2026)
+                    </h4>
+                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.76rem', color: '#475569' }}>
+                      {SEMESTER1_2026_STUDENT_CUMULATIVE_LEADERS}
+                    </p>
+                  </div>
+                  <span style={{ background: '#8A1538', color: '#fff', padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
+                    مشاركة المدرسة: 195 / 283 (68.9%)
+                  </span>
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                    <thead>
+                      <tr style={{ background: '#8A1538', color: '#fff' }}>
+                        <th style={{ padding: '0.5rem', textAlign: 'center' }}>المركز</th>
+                        <th style={{ padding: '0.5rem', textAlign: 'right' }}>اسم الطالب</th>
+                        <th style={{ padding: '0.5rem', textAlign: 'center' }}>الصف</th>
+                        <th style={{ padding: '0.5rem', textAlign: 'center' }}>نقاط الدورة</th>
+                        <th style={{ padding: '0.5rem', textAlign: 'center' }}>المستوى التراكمي</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {SEMESTER1_2026_TOP_10_STUDENTS.map((st) => (
+                        <tr key={st.rank} style={{ borderBottom: '1px solid #E2E8F0', background: st.rank <= 3 ? 'rgba(254,243,199,0.28)' : '#fff' }}>
+                          <td style={{ padding: '0.45rem', textAlign: 'center', fontWeight: 900 }}>{st.rank <= 3 ? ['🥇', '🥈', '🥉'][st.rank - 1] : st.rank}</td>
+                          <td style={{ padding: '0.45rem', fontWeight: 800, color: '#0F2044' }}>{st.name}</td>
+                          <td style={{ padding: '0.45rem', textAlign: 'center', color: '#475569' }}>{st.grade}</td>
+                          <td style={{ padding: '0.45rem', textAlign: 'center', fontWeight: 900, color: '#8A1538' }}>{st.points}</td>
+                          <td style={{ padding: '0.45rem', textAlign: 'center', fontWeight: 800, color: '#0F2044' }}>L{st.level}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 2: Best Teacher from Each of the 10 Departments */}

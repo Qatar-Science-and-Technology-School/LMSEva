@@ -11,6 +11,10 @@ import {
   NOVEMBER_GRADE_LEVEL_LMS_STATS,
   NOVEMBER_SECTIONS_LMS_STATS,
   NOVEMBER_SUBJECTS_LMS_STATS,
+  SEMESTER1_2026_LMS_METRICS,
+  SEMESTER1_2026_GRADE_STATS,
+  SEMESTER1_2026_SECTIONS_STATS,
+  SEMESTER1_2026_SUBJECTS_STATS,
 } from './data';
 import { openLetterheadPrintWindow } from './letterhead';
 
@@ -19,18 +23,20 @@ interface PrintReportOptions {
   academicYear?: string;
 }
 
-function getDatasets(monthName: string = 'نوفمبر 2026') {
+function getDatasets(monthName: string = 'ديسمبر 2026') {
   const isSep = monthName.includes('سبتمبر') || monthName.includes('09');
   const isOct = monthName.includes('أكتوبر') || monthName.includes('اكتوبر') || monthName.includes('10');
-  const isNov = !isSep && !isOct;
+  const isNov = monthName.includes('نوفمبر') || monthName.includes('11');
+  const isS1 = !isSep && !isOct && !isNov;
   return {
     isOct,
     isNov,
-    metrics: isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS,
-    grades: isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS,
-    sections: isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : NOVEMBER_SECTIONS_LMS_STATS,
-    subjects: isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : NOVEMBER_SUBJECTS_LMS_STATS,
-    reportDate: isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : '6 ديسمبر 2026',
+    isS1,
+    metrics: isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : isNov ? NOVEMBER_2026_LMS_METRICS : SEMESTER1_2026_LMS_METRICS,
+    grades: isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : isNov ? NOVEMBER_GRADE_LEVEL_LMS_STATS : SEMESTER1_2026_GRADE_STATS,
+    sections: isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : isNov ? NOVEMBER_SECTIONS_LMS_STATS : SEMESTER1_2026_SECTIONS_STATS,
+    subjects: isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : isNov ? NOVEMBER_SUBJECTS_LMS_STATS : SEMESTER1_2026_SUBJECTS_STATS,
+    reportDate: isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : isNov ? '6 ديسمبر 2026' : '19 ديسمبر 2026',
   };
 }
 

@@ -20,6 +20,9 @@ import {
   NOVEMBER_SECTIONS_LMS_STATS,
   NOVEMBER_GRADE_LEVEL_LMS_STATS,
   NOVEMBER_2026_LMS_METRICS,
+  SEMESTER1_2026_SECTIONS_STATS,
+  SEMESTER1_2026_GRADE_STATS,
+  SEMESTER1_2026_LMS_METRICS,
   LMS_MONTHLY_OVERVIEW_COMPARISON,
   LMS_SECTIONS_MONTHLY_COMPARISON,
   LMS_GRADES_MONTHLY_COMPARISON,
@@ -1277,19 +1280,25 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
             ? GRADE_LEVEL_LMS_STATS
             : lmsAnalysisMonth === 'أكتوبر'
             ? OCTOBER_GRADE_LEVEL_LMS_STATS
-            : NOVEMBER_GRADE_LEVEL_LMS_STATS;
+            : lmsAnalysisMonth === 'نوفمبر'
+            ? NOVEMBER_GRADE_LEVEL_LMS_STATS
+            : SEMESTER1_2026_GRADE_STATS;
         const activeSectionsStats =
           lmsAnalysisMonth === 'سبتمبر'
             ? SECTIONS_LMS_STATS
             : lmsAnalysisMonth === 'أكتوبر'
             ? OCTOBER_SECTIONS_LMS_STATS
-            : NOVEMBER_SECTIONS_LMS_STATS;
+            : lmsAnalysisMonth === 'نوفمبر'
+            ? NOVEMBER_SECTIONS_LMS_STATS
+            : SEMESTER1_2026_SECTIONS_STATS;
         const activeMetrics =
           lmsAnalysisMonth === 'سبتمبر'
             ? SEPTEMBER_2026_LMS_METRICS
             : lmsAnalysisMonth === 'أكتوبر'
             ? OCTOBER_2026_LMS_METRICS
-            : NOVEMBER_2026_LMS_METRICS;
+            : lmsAnalysisMonth === 'نوفمبر'
+            ? NOVEMBER_2026_LMS_METRICS
+            : SEMESTER1_2026_LMS_METRICS;
 
         return (
           <div>
@@ -1324,7 +1333,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                       boxShadow: lmsAnalysisMonth === activeCurrentMonthName ? '0 2px 8px rgba(0,180,216,0.4)' : 'none',
                     }}
                   >
-                    {activeCurrentMonthName} 2026 (الشهر المعتمد الحالي)
+                    {activeCurrentMonthName === 'ديسمبر' ? 'الفصل الأول الشامل (19 ديسمبر)' : `${activeCurrentMonthName} 2026 (الشهر المعتمد الحالي)`}
                   </button>
                   <button
                     type="button"
@@ -1343,6 +1352,23 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                     }}
                   >
                     {activePrevMonthName} 2026 (المعتمد السابق)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLmsAnalysisMonth('أكتوبر')}
+                    style={{
+                      padding: '0.45rem 0.9rem',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      border: 'none',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      background: lmsAnalysisMonth === 'أكتوبر' ? '#00B4D8' : 'transparent',
+                      color: lmsAnalysisMonth === 'أكتوبر' ? '#0F2044' : '#E2E8F0',
+                    }}
+                  >
+                    أكتوبر 2026
                   </button>
                   <button
                     type="button"
@@ -1398,7 +1424,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                 ) : (
                   <>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>إجمالي الدروس</span>
+                      <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block' }}>{lmsAnalysisMonth === 'ديسمبر' ? 'التقييمات المنشأة' : 'إجمالي الدروس'}</span>
                       <span style={{ fontSize: '1.1rem', fontWeight: 900, color: '#38BDF8' }}>{activeMetrics.totalLessons.toLocaleString('ar-QA')}</span>
                     </div>
                     <div style={{ background: 'rgba(255,255,255,0.06)', padding: '0.65rem 0.85rem', borderRadius: '8px' }}>
@@ -1427,7 +1453,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <h3 style={{ fontSize: '0.95rem', fontWeight: 900, color: '#0F2044', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span>📊 نشاط وتفاعل المراحل الدراسية على نظام قطر للتعليم (الصفوف 9 - 12)</span>
                 <span style={{ fontSize: '0.75rem', color: '#00B4D8', fontWeight: 800 }}>
-                  {lmsAnalysisMonth === 'مقارنة' ? 'مقارنة وصافي إنجاز أكتوبر (الصافي = أكتوبر - سبتمبر)' : `شهر ${lmsAnalysisMonth} 2026`}
+                  {lmsAnalysisMonth === 'مقارنة' ? 'مقارنة وصافي إنجاز أكتوبر (الصافي = أكتوبر - سبتمبر)' : lmsAnalysisMonth === 'ديسمبر' ? 'التقرير الشامل الفصلي (19 ديسمبر 2026)' : `شهر ${lmsAnalysisMonth} 2026`}
                 </span>
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
@@ -1494,7 +1520,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <h3 style={{ fontSize: '0.95rem', fontWeight: 900, color: '#0F2044', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span>🏆 أفضل 10 شعب دراسية في حل التقييمات وتفاعل الدروس</span>
                 <span style={{ fontSize: '0.75rem', color: '#00B4D8', fontWeight: 800 }}>
-                  {lmsAnalysisMonth === 'مقارنة' ? 'مقارنة وصافي إنجاز أكتوبر' : `شهر ${lmsAnalysisMonth} 2026`}
+                  {lmsAnalysisMonth === 'مقارنة' ? 'مقارنة وصافي إنجاز أكتوبر' : lmsAnalysisMonth === 'ديسمبر' ? 'التقرير الشامل الفصلي (19 ديسمبر 2026)' : `شهر ${lmsAnalysisMonth} 2026`}
                 </span>
               </h3>
               <div style={{ overflowX: 'auto' }}>

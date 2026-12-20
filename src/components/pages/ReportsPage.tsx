@@ -32,6 +32,7 @@ import { loadSelfDevelopmentRecords, SelfDevelopmentRecord } from '@/lib/selfDev
 import { printComprehensiveSelfDevelopmentReport } from '@/lib/selfDevelopmentReportPrinter';
 import { printComprehensiveEventsMeetingsReport } from '@/lib/eventsMeetingsReportPrinter';
 import { printComprehensiveLmsReport } from '@/lib/comprehensiveReportPrinter';
+import { printSemester1QesComprehensiveReport } from '@/lib/qesSemester1ReportPrinter';
 import { printClassSubjectMonthlyReport } from '@/lib/classSubjectReportPrinter';
 import * as XLSX from 'xlsx';
 import {
@@ -1300,7 +1301,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
     // Monthly Aggregate Lessons
     if (reportType === 'monthly_lessons_report') {
       const mData = resolveMonthData(selMonth);
-      const activeCount = mData.teachersList.filter((t: any) => (t.lessonsUploaded || t.lessonsTotal || 0) > 0).length || (mData.isNov ? 46 : mData.isOct ? 47 : 42);
+      const activeCount = mData.teachersList.filter((t: any) => (t.lessonsUploaded || t.lessonsTotal || 0) > 0).length || (mData.isS1 ? 35 : mData.isNov ? 46 : mData.isOct ? 47 : 42);
       return [
         { label: 'إجمالي الدروس الرقمية', value: `${mData.metrics.totalLessons.toLocaleString()} درساً`, color: '#0F2044', sub: `شامل لشهر ${mData.monthLabel}` },
         { label: 'الدروس المرئية للطلاب', value: `${mData.metrics.lessonsVisible.toLocaleString()} (${mData.metrics.lessonsVisiblePercent}%)`, color: '#10B981', sub: 'متاحة للطلاب عبر المنصة' },
@@ -1865,6 +1866,26 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
               </button>
             )}
             <button
+              onClick={printSemester1QesComprehensiveReport}
+              style={{
+                background: 'linear-gradient(135deg, #8A1538 0%, #5B0E24 100%)',
+                color: '#fff',
+                border: '1px solid rgba(255,215,0,0.45)',
+                padding: '0.55rem 0.95rem',
+                borderRadius: '8px',
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                boxShadow: '0 2px 6px rgba(138,21,56,0.28)'
+              }}
+            >
+              <Printer size={15} />
+              <span>التقرير الشامل الفصلي QES (19 ديسمبر)</span>
+            </button>
+            <button
               onClick={() => printComprehensiveLmsReport({ monthName: selMonth, academicYear: selYear })}
               style={{
                 background: '#0284C7',
@@ -2125,6 +2146,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                 style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem', fontWeight: 700, minWidth: '120px', background: '#F8FAFC' }}
               >
                 {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
+                <option value="ديسمبر">ديسمبر (الفصل الأول الشامل — 19 ديسمبر)</option>
               </select>
             </div>
           )}

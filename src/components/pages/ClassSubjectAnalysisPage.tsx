@@ -23,6 +23,10 @@ import {
   isMonthCertified,
   getDynamicAvailableMonths,
   resolveMonthlyDataset,
+  SEMESTER1_2026_TOP_15_BACKLOG,
+  SEMESTER1_2026_LOW_SOLVE_37,
+  SEMESTER1_2026_OUTCOMES_LINKING,
+  SEMESTER1_2026_ALL_137_RECORDS,
 } from '@/lib/data';
 import type { User } from '@/lib/data';
 import {
@@ -33,6 +37,7 @@ import {
   printMatrixReport,
   printActionPlanReport,
 } from '@/lib/classSubjectReportPrinter';
+import { printSemester1QesComprehensiveReport } from '@/lib/qesSemester1ReportPrinter';
 import * as XLSX from 'xlsx';
 import {
   Download,
@@ -87,6 +92,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
   // Dynamically resolve datasets based on selected month
   const currentMonthData = useMemo(() => resolveMonthlyDataset(selectedMonth), [selectedMonth]);
   const isOct = currentMonthData.isOctober;
+  const isS1 = currentMonthData.isSemester1;
   const activeMetrics = currentMonthData.metrics;
   const activeSections = currentMonthData.sections;
   const activeSubjects = currentMonthData.subjects;
@@ -257,6 +263,53 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
     const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
     XLSX.utils.book_append_sheet(wb, wsSummary, 'الملخص التنفيذي');
 
+    if (isS1) {
+      const backlogRows = SEMESTER1_2026_TOP_15_BACKLOG.map((r, i) => ({
+        '#': i + 1,
+        'الشعبة': r.section,
+        'المادة': r.subject,
+        'المعلم': r.teacher,
+        'الطلاب': r.students,
+        'المسندة': r.assigned,
+        'التسليمات': r.submissions,
+        'المصححة': r.graded,
+        'غير المصححة': r.ungraded,
+        'نسبة الحل %': r.solveRate,
+        'نسبة التصحيح %': r.gradingRate,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(backlogRows), 'متأخرات التصحيح (أعلى 15)');
+
+      const lowRows = SEMESTER1_2026_LOW_SOLVE_37.map((r, i) => ({
+        '#': i + 1,
+        'الشعبة': r.section,
+        'المادة': r.subject,
+        'المعلم': r.teacher,
+        'المسندة': r.assigned,
+        'التسليمات': r.submissions,
+        'نسبة الحل %': r.solveRate,
+        'نسبة التصحيح %': r.gradingRate,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lowRows), 'الأدنى حلاً (37 مادة)');
+
+      const all137Rows = SEMESTER1_2026_ALL_137_RECORDS.map((r, i) => ({
+        '#': i + 1,
+        'الشعبة': r.section,
+        'الصف': `الصف ${r.section.split('/')[0]}`,
+        'المادة': r.subject,
+        'المعلم': r.teacher,
+        'الطلاب': r.students,
+        'المسندة': r.assigned,
+        'غير المسندة': r.unassigned,
+        'التسليمات': r.submissions,
+        'المصححة': r.graded,
+        'غير المصححة': r.ungraded,
+        'نسبة الحل %': r.solveRate,
+        'نسبة التصحيح %': r.gradingRate,
+        'ربط النتاجات': r.linked,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(all137Rows), 'الملحق الكامل (137 مادة)');
+    }
+
     XLSX.writeFile(wb, `تقرير_تحليل_الشعب_والمواد_نظام_قطر_للتعليم_${currentYear}.xlsx`);
   };
 
@@ -379,43 +432,43 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
 
       {/* Official Metadata Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '0.5rem 1rem', fontSize: '0.78rem', marginBottom: '1.25rem', color: '#475569', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div>الفترة: <strong style={{ color: '#0F2044' }}>شهر {selectedMonth}</strong></div>
+        <div>الفترة: <strong style={{ color: '#0F2044' }}>{isS1 ? 'الفصل الدراسي الأول (23 أغسطس – 19 ديسمبر 2026)' : `شهر ${selectedMonth}`}</strong></div>
         <div>العام الأكاديمي: <strong style={{ color: '#0F2044' }}>{selectedAcademicYear}</strong></div>
-        <div>تاريخ الاعتماد: <strong style={{ color: '#0F2044' }}>27 سبتمبر 2026</strong></div>
-        <div>كود التقرير: <strong style={{ color: '#0F2044' }}>QES-SEC-SUB-2026-09</strong></div>
+        <div>تاريخ الاعتماد: <strong style={{ color: '#0F2044' }}>{currentMonthData.reportDate}</strong></div>
+        <div>كود التقرير: <strong style={{ color: '#0F2044' }}>{isS1 ? 'QES-S1-2026-2027' : `QES-SEC-SUB-${selectedAcademicYear}`}</strong></div>
       </div>
 
       {/* KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem', textAlign: 'center' }}>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #0F2044' }}>
           <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>إجمالي الشعب</div>
-          <strong style={{ fontSize: '1.15rem', color: '#0F2044', display: 'block' }}>19 شعبة</strong>
+          <strong style={{ fontSize: '1.15rem', color: '#0F2044', display: 'block' }}>{activeMetrics.totalSections} شعبة</strong>
           <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>صفوف (7، 9، 10، 11، 12)</span>
         </div>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #0284C7' }}>
-          <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>المواد المرصودة</div>
-          <strong style={{ fontSize: '1.15rem', color: '#0284C7', display: 'block' }}>18 مادة</strong>
-          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>تخصصية ومختبرات</span>
+          <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>{isS1 ? 'المواد النشطة' : 'المواد المرصودة'}</div>
+          <strong style={{ fontSize: '1.15rem', color: '#0284C7', display: 'block' }}>{activeMetrics.totalSubjects} مادة</strong>
+          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>{isS1 ? '17 مقرراً · 35 معلماً' : 'تخصصية ومختبرات'}</span>
         </div>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #10B981' }}>
           <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>التسليمات المحلولة</div>
-          <strong style={{ fontSize: '1.15rem', color: '#10B981', display: 'block' }}>2,440</strong>
+          <strong style={{ fontSize: '1.15rem', color: '#10B981', display: 'block' }}>{activeMetrics.totalSubmissions.toLocaleString('en-US')}</strong>
           <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>تسليم طلابي</span>
         </div>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #0D9488' }}>
           <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>نسبة حل التقييمات</div>
-          <strong style={{ fontSize: '1.15rem', color: '#0D9488', display: 'block' }}>66.7%</strong>
+          <strong style={{ fontSize: '1.15rem', color: '#0D9488', display: 'block' }}>{activeMetrics.weightedSolveRate}%</strong>
           <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>النسبة المرجحة</span>
         </div>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #7C3AED' }}>
           <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>إنجاز التصحيح</div>
-          <strong style={{ fontSize: '1.15rem', color: '#7C3AED', display: 'block' }}>78.7%</strong>
-          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>1,921 مصححاً</span>
+          <strong style={{ fontSize: '1.15rem', color: '#7C3AED', display: 'block' }}>{activeMetrics.gradingRate}%</strong>
+          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>{activeMetrics.gradedSubmissions.toLocaleString('en-US')} مصححاً</span>
         </div>
         <div style={{ background: '#fff', padding: '0.65rem', borderRadius: '8px', border: '1.5px solid #D97706' }}>
-          <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>الدروس المفعلة</div>
-          <strong style={{ fontSize: '1.15rem', color: '#D97706', display: 'block' }}>54.5%</strong>
-          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>796 من 1,460</span>
+          <div style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 700 }}>{isS1 ? 'التقييمات المسندة' : 'الدروس المفعلة'}</div>
+          <strong style={{ fontSize: '1.15rem', color: '#D97706', display: 'block' }}>{activeMetrics.lessonsVisiblePercent}%</strong>
+          <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>{activeMetrics.lessonsVisible.toLocaleString('en-US')} من {activeMetrics.totalLessons.toLocaleString('en-US')}</span>
         </div>
       </div>
 
@@ -770,7 +823,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
             </span>
           </div>
           <p style={{ margin: 0, color: '#BAE6FD', fontSize: '0.88rem', lineHeight: 1.5 }}>
-            المرصد التشخيصي الأكاديمي الشامل لتحليل أداء 19 شعبة دراسية و 18 مادة تخصصية عبر الصفوف (7، 9، 10، 11، 12) بمدرسة قطر للعلوم والتكنولوجيا.
+            المرصد التشخيصي الأكاديمي الشامل لتحليل أداء {activeMetrics.totalSections} شعبة دراسية و {activeMetrics.totalSubjects} مادة عبر الصفوف (7، 9، 10، 11، 12) بمدرسة قطر للعلوم والتكنولوجيا.
           </p>
 
           {/* Academic Year and Month Selectors */}
@@ -892,6 +945,27 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
           </button>
 
           <button
+            onClick={printSemester1QesComprehensiveReport}
+            style={{
+              background: 'linear-gradient(135deg, #8A1538 0%, #5B0E24 100%)',
+              color: '#fff',
+              border: '1px solid rgba(255,215,0,0.45)',
+              borderRadius: '10px',
+              padding: '0.65rem 1.05rem',
+              fontWeight: 800,
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              boxShadow: '0 4px 12px rgba(138,21,56,0.35)',
+            }}
+          >
+            <Printer size={16} />
+            <span>التقرير الفصلي الشامل (PDF)</span>
+          </button>
+
+          <button
             onClick={() => printClassSubjectMonthlyReport({ monthName: selectedMonth, academicYear: selectedAcademicYear })}
             style={{
               background: 'rgba(255,255,255,0.15)',
@@ -938,7 +1012,7 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
                 بيانات شهر {selectedMonth} للعام الأكاديمي {selectedAcademicYear} قيد الجدولة والاعتماد
               </h4>
               <p style={{ margin: 0, fontSize: '0.82rem', color: '#B45309', lineHeight: 1.5 }}>
-                سيتم استخراج تقارير نظام قطر للتعليم (QES) الرسمية لهذا الشهر فور انتهائه. يمكنك حالياً استعراض تحليلات أشهر نوفمبر وأكتوبر وسبتمبر 2026 المعتمدة.
+                سيتم استخراج تقارير نظام قطر للتعليم (QES) الرسمية لهذا الشهر فور انتهائه. يمكنك حالياً استعراض تحليلات أشهر سبتمبر وأكتوبر ونوفمبر والفصل الأول الشامل (19 ديسمبر 2026) المعتمدة.
               </p>
             </div>
           </div>
@@ -1047,6 +1121,96 @@ export default function ClassSubjectAnalysisPage({ currentUser, selectedYear: pr
           </div>
         ))}
       </div>
+
+      {/* ── Semester 1 Diagnostic Panels (Backlog Top 15, Outcomes Linking, Low Solve-Rate 37) ── */}
+      {isS1 && (
+        <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div style={{ background: '#FFF', borderRadius: '14px', border: '1px solid #FECACA', borderRight: '4px solid #DC2626', padding: '1rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.92rem', fontWeight: 900, color: '#991B1B' }}>
+              🚨 أعلى 15 مادة في متأخرات التصحيح (1,084 تسليماً)
+            </h4>
+            <div style={{ overflowX: 'auto', maxHeight: '260px', overflowY: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.72rem' }}>
+                <thead>
+                  <tr style={{ background: '#991B1B', color: '#fff', position: 'sticky', top: 0 }}>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>الشعبة</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>المادة / المعلم</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>غير مصحح</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>التصحيح</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SEMESTER1_2026_TOP_15_BACKLOG.map((r, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #FEE2E2' }}>
+                      <td style={{ padding: '0.35rem', fontWeight: 800 }}>{r.section}</td>
+                      <td style={{ padding: '0.35rem' }}><strong>{r.subject}</strong><div style={{ color: '#64748B', fontSize: '0.67rem' }}>{r.teacher}</div></td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 900, color: '#DC2626' }}>{r.ungraded}</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 700 }}>{r.gradingRate}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={{ background: '#FFF', borderRadius: '14px', border: '1px solid #FDE68A', borderRight: '4px solid #D97706', padding: '1rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.92rem', fontWeight: 900, color: '#92400E' }}>
+              ⚠️ المواد الأدنى حلاً دون 60% ({SEMESTER1_2026_LOW_SOLVE_37.length} مادة)
+            </h4>
+            <div style={{ overflowX: 'auto', maxHeight: '260px', overflowY: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.72rem' }}>
+                <thead>
+                  <tr style={{ background: '#B45309', color: '#fff', position: 'sticky', top: 0 }}>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>الشعبة</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>المادة / المعلم</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>الحل %</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>التسليمات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SEMESTER1_2026_LOW_SOLVE_37.map((r, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #FEF3C7' }}>
+                      <td style={{ padding: '0.35rem', fontWeight: 800 }}>{r.section}</td>
+                      <td style={{ padding: '0.35rem' }}><strong>{r.subject}</strong><div style={{ color: '#64748B', fontSize: '0.67rem' }}>{r.teacher}</div></td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 900, color: '#B45309' }}>{r.solveRate}%</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center' }}>{r.submissions}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={{ background: '#FFF', borderRadius: '14px', border: '1px solid #BBF7D0', borderRight: '4px solid #16A34A', padding: '1rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.92rem', fontWeight: 900, color: '#166534' }}>
+              🔗 ربط التقييمات بنتاجات التعلم (الجدول 7 — 224 / 1,167 = 19.2%)
+            </h4>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem', marginBottom: '0.65rem' }}>
+              <thead>
+                <tr style={{ background: '#166534', color: '#fff' }}>
+                  <th style={{ padding: '0.4rem', textAlign: 'right' }}>المقرر</th>
+                  <th style={{ padding: '0.4rem', textAlign: 'center' }}>مرتبط / منشأ</th>
+                  <th style={{ padding: '0.4rem', textAlign: 'center' }}>النسبة</th>
+                  <th style={{ padding: '0.4rem', textAlign: 'center' }}>مواد بها ربط</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SEMESTER1_2026_OUTCOMES_LINKING.map((o, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #DCFCE7' }}>
+                    <td style={{ padding: '0.4rem', fontWeight: 800 }}>{o.course}</td>
+                    <td style={{ padding: '0.4rem', textAlign: 'center' }}>{o.linked} / {o.created}</td>
+                    <td style={{ padding: '0.4rem', textAlign: 'center', fontWeight: 900, color: '#166534' }}>{o.percent}%</td>
+                    <td style={{ padding: '0.4rem', textAlign: 'center' }}>{o.withAtLeastOne}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ margin: 0, fontSize: '0.72rem', color: '#475569', lineHeight: 1.5 }}>
+              المقررات الخمسة عشر الأخرى لم تسجل ربطاً بنتاجات التعلم بعد، وتم إدراج خطة تعميم تجربة اللغة العربية في جدول الإجراءات للفصل الدراسي الثاني (الإجراء رقم 6).
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* ── 3. Navigation Sub-Tabs ── */}
       <div

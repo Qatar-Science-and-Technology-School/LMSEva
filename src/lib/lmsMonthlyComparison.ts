@@ -145,6 +145,40 @@ export const LMS_MONTHLY_OVERVIEW_COMPARISON = {
     sectionsChange: 0,
     teachers100GradingChange: 14 - 11, // +3 معلمين جدد بـ 100% تصحيح
   },
+
+  // التقرير الشامل الفصلي للفصل الدراسي الأول (السبت 19 ديسمبر 2026م — 23 أغسطس إلى 19 ديسمبر 2026م)
+  semester1Final: {
+    label: 'الفصل الدراسي الأول الشامل 2026–2027 (19 ديسمبر 2026)',
+    reportDate: '19 ديسمبر 2026',
+    period: '23 أغسطس – 19 ديسمبر 2026',
+    activeSubjects: 137,
+    coursesCount: 17,
+    teachersCount: 35,
+    studentsCount: 281,
+    sectionsCount: 20,
+    assessmentsCreated: 1167,
+    assessmentsAssigned: 1040,
+    assessmentsUnassigned: 127,
+    assignmentRate: 89.1,
+    submissionsTotal: 11369,
+    submissionsGraded: 9598,
+    submissionsPending: 1771,
+    gradingRate: 84.4,
+    solveRate: 74.0,
+    solveTarget: 80.0,
+    weeklyRate: 0.65,
+    outcomesLinkedCount: 224,
+    outcomesLinkedPercent: 19.2,
+    studentLeaderboardRate: 68.9,
+    studentLeaderboardActive: 195,
+    studentLeaderboardTotal: 283,
+    teacherLeaderboardPassedRate: 40.4,
+    teacherLeaderboardPassedCount: 23,
+    teacherLeaderboardTotal: 57,
+    distinguishedTeachersCount: 6,
+    subjectsCompleteGrading: 64,
+    subjectsAchievedSolve: 50,
+  },
 };
 
 // ── 1.1. المقارنة الشاملة لكافة أشهر العام الأكاديمي 2026-2027م (التراكمي وصافي الإنجاز الشهري) ──

@@ -6,6 +6,7 @@ import { generateNovember2026Evaluations } from './lmsReportNovember2026';
 export * from './lmsReportSeptember2026';
 export * from './lmsReportOctober2026';
 export * from './lmsReportNovember2026';
+export * from './lmsReportSemester1_2026';
 export * from './lmsMonthlyComparison';
 export * from './academicMonthManager';
 export * from './monthlySplitReportsPrinter';

@@ -34,6 +34,16 @@ import {
   NOVEMBER_SUBJECTS_LMS_STATS,
 } from './lmsReportNovember2026';
 
+import {
+  SEMESTER1_2026_LMS_METRICS,
+  SEMESTER1_2026_TEACHERS,
+  SEMESTER1_2026_GRADE_STATS,
+  SEMESTER1_2026_SECTIONS_STATS,
+  SEMESTER1_2026_SUBJECTS_STATS,
+  SEMESTER1_2026_TOP_10_TEACHERS,
+  SEMESTER1_2026_DEPARTMENT_CHAMPIONS,
+} from './lmsReportSemester1_2026';
+
 export interface AcademicMonthDef {
   id: string; // e.g. '2026-10'
   monthNumber: number; // 1-12
@@ -60,7 +70,8 @@ export const ACADEMIC_MONTH_SEQUENCE: AcademicMonthDef[] = [
 ];
 
 // Officially uploaded & certified LMS report months for 2026-2027
-export const CERTIFIED_LMS_MONTH_IDS = new Set(['2026-09', '2026-10', '2026-11']);
+// Includes December 2026 = Official Semester 1 Comprehensive Report (19 Dec 2026)
+export const CERTIFIED_LMS_MONTH_IDS = new Set(['2026-09', '2026-10', '2026-11', '2026-12']);
 
 /**
  * Returns the latest officially certified active academic month definition.
@@ -212,6 +223,9 @@ export function getDynamicEvaluationMonths(date: Date = new Date()) {
     } else if (m.id === '2026-10') {
       badgeText = isCurrent ? '✓ الشهر المعتمد الحالي (٤٧ معلماً)' : 'معتمد ومكتمل (٤٧ معلماً)';
       recordCount = 47;
+    } else if (m.id === '2026-12') {
+      badgeText = '✓ التقرير الشامل الفصلي المعتمد (19 ديسمبر · 137 مادة · 35 معلماً)';
+      recordCount = 35;
     } else if (m.id === '2026-09') {
       badgeText = 'معتمد ومكتمل (٥٢ معلماً)';
       recordCount = 52;
@@ -246,6 +260,13 @@ export function getDynamicEvaluationMonths(date: Date = new Date()) {
 export function resolveMonthlyDataset(selectedMonthStr: string) {
   const isSep = selectedMonthStr.includes('سبتمبر') || selectedMonthStr.includes('09');
   const isOct = selectedMonthStr.includes('أكتوبر') || selectedMonthStr.includes('اكتوبر') || selectedMonthStr.includes('10');
+  const isNov = selectedMonthStr.includes('نوفمبر') || selectedMonthStr.includes('11');
+  const isS1OrDec =
+    selectedMonthStr.includes('ديسمبر') ||
+    selectedMonthStr.includes('12') ||
+    selectedMonthStr.includes('الفصل الأول') ||
+    selectedMonthStr.includes('الفصل الدراسي الأول') ||
+    selectedMonthStr.includes('الشامل');
 
   if (isSep) {
     return {
@@ -259,6 +280,7 @@ export function resolveMonthlyDataset(selectedMonthStr: string) {
       isSeptember: true,
       isOctober: false,
       isNovember: false,
+      isSemester1: false,
       monthName: 'سبتمبر',
       reportDate: '27 سبتمبر 2026',
     };
@@ -276,26 +298,47 @@ export function resolveMonthlyDataset(selectedMonthStr: string) {
       isSeptember: false,
       isOctober: true,
       isNovember: false,
+      isSemester1: false,
       monthName: 'أكتوبر',
       reportDate: '23 أكتوبر 2026',
     };
   }
 
-  // Default to November 2026 (latest certified official LMS report)
-  return {
-    metrics: NOVEMBER_2026_LMS_METRICS,
-    teachers: NOVEMBER_2026_LMS_TEACHERS,
-    sections: NOVEMBER_SECTIONS_LMS_STATS,
-    subjects: NOVEMBER_SUBJECTS_LMS_STATS,
-    grades: NOVEMBER_GRADE_LEVEL_LMS_STATS,
-    top10: NOVEMBER_TOP_10_INDEX_TEACHERS,
-    deptChampions: NOVEMBER_DEPARTMENT_CHAMPIONS_10,
-    isSeptember: false,
-    isOctober: false,
-    isNovember: true,
-    monthName: 'نوفمبر',
-    reportDate: '6 ديسمبر 2026',
-  };
+  if (isNov) {
+    return {
+      metrics: NOVEMBER_2026_LMS_METRICS,
+      teachers: NOVEMBER_2026_LMS_TEACHERS,
+      sections: NOVEMBER_SECTIONS_LMS_STATS,
+      subjects: NOVEMBER_SUBJECTS_LMS_STATS,
+      grades: NOVEMBER_GRADE_LEVEL_LMS_STATS,
+      top10: NOVEMBER_TOP_10_INDEX_TEACHERS,
+      deptChampions: NOVEMBER_DEPARTMENT_CHAMPIONS_10,
+      isSeptember: false,
+      isOctober: false,
+      isNovember: true,
+      isSemester1: false,
+      monthName: 'نوفمبر',
+      reportDate: '6 ديسمبر 2026',
+    };
+  }
+
+  if (isS1OrDec || true) {
+    return {
+      metrics: SEMESTER1_2026_LMS_METRICS,
+      teachers: SEMESTER1_2026_TEACHERS,
+      sections: SEMESTER1_2026_SECTIONS_STATS,
+      subjects: SEMESTER1_2026_SUBJECTS_STATS,
+      grades: SEMESTER1_2026_GRADE_STATS,
+      top10: SEMESTER1_2026_TOP_10_TEACHERS,
+      deptChampions: SEMESTER1_2026_DEPARTMENT_CHAMPIONS,
+      isSeptember: false,
+      isOctober: false,
+      isNovember: false,
+      isSemester1: true,
+      monthName: 'ديسمبر',
+      reportDate: '19 ديسمبر 2026',
+    };
+  }
 }
 
 /**

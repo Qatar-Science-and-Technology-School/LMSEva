@@ -9,6 +9,13 @@
 
 import { injectOfficialLetterhead } from './letterhead';
 import {
+  SEMESTER1_2026_LMS_METRICS,
+  SEMESTER1_2026_TEACHERS,
+  SEMESTER1_2026_GRADE_STATS,
+  SEMESTER1_2026_SECTIONS_STATS,
+  SEMESTER1_2026_SUBJECTS_STATS,
+} from './lmsReportSemester1_2026';
+import {
   SEPTEMBER_2026_LMS_METRICS,
   SEPTEMBER_2026_LMS_TEACHERS,
   GRADE_LEVEL_LMS_STATS,
@@ -42,20 +49,22 @@ interface MonthlyPrintOptions {
 export function resolveMonthData(monthName: string) {
   const isSep = monthName.includes('سبتمبر') || monthName.includes('09');
   const isOct = monthName.includes('أكتوبر') || monthName.includes('اكتوبر') || monthName.includes('10');
-  const isNov = !isSep && !isOct;
+  const isNov = monthName.includes('نوفمبر') || monthName.includes('11');
+  const isS1 = !isSep && !isOct && !isNov;
 
-  const metrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS;
-  const teachersList = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : NOVEMBER_2026_LMS_TEACHERS;
-  const gradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS;
-  const sectionsList = isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : NOVEMBER_SECTIONS_LMS_STATS;
-  const subjectsList = isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : NOVEMBER_SUBJECTS_LMS_STATS;
-  const reportDate = isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : '6 ديسمبر 2026';
-  const monthLabel = isSep ? 'سبتمبر 2026' : isOct ? 'أكتوبر 2026' : 'نوفمبر 2026';
+  const metrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : isNov ? NOVEMBER_2026_LMS_METRICS : SEMESTER1_2026_LMS_METRICS;
+  const teachersList = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : isNov ? NOVEMBER_2026_LMS_TEACHERS : SEMESTER1_2026_TEACHERS;
+  const gradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : isNov ? NOVEMBER_GRADE_LEVEL_LMS_STATS : SEMESTER1_2026_GRADE_STATS;
+  const sectionsList = isSep ? SECTIONS_LMS_STATS : isOct ? OCTOBER_SECTIONS_LMS_STATS : isNov ? NOVEMBER_SECTIONS_LMS_STATS : SEMESTER1_2026_SECTIONS_STATS;
+  const subjectsList = isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : isNov ? NOVEMBER_SUBJECTS_LMS_STATS : SEMESTER1_2026_SUBJECTS_STATS;
+  const reportDate = isSep ? '27 سبتمبر 2026' : isOct ? '23 أكتوبر 2026' : isNov ? '6 ديسمبر 2026' : '19 ديسمبر 2026';
+  const monthLabel = isSep ? 'سبتمبر 2026' : isOct ? 'أكتوبر 2026' : isNov ? 'نوفمبر 2026' : 'الفصل الأول 2026-2027 (19 ديسمبر)';
 
   return {
     isSep,
     isOct,
     isNov,
+    isS1,
     metrics,
     teachersList,
     gradeStats,

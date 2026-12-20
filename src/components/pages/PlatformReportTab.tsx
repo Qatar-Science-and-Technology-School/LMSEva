@@ -43,6 +43,21 @@ import {
   NOVEMBER_FOLLOWUP_PARTIAL_TEACHERS,
   NOVEMBER_UNASSIGNED_EVAL_TEACHERS,
   NOVEMBER_ZERO_LESSON_TEACHERS,
+  SEMESTER1_2026_LMS_METRICS,
+  SEMESTER1_2026_TEACHERS,
+  SEMESTER1_2026_GRADE_STATS,
+  SEMESTER1_2026_TOP_10_TEACHERS,
+  SEMESTER1_2026_DEPT_PERF,
+  SEMESTER1_2026_TEACHER_MATRIX,
+  SEMESTER1_2026_DISTINGUISHED_6,
+  SEMESTER1_2026_STUDENT_LEADERBOARD_BY_GRADE,
+  SEMESTER1_2026_TOP_10_STUDENTS,
+  SEMESTER1_2026_STUDENT_CUMULATIVE_LEADERS,
+  SEMESTER1_2026_TEACHER_LEVEL_DIST,
+  SEMESTER1_2026_LEADERBOARD_POLICY_NOTE,
+  SEMESTER1_2026_STRENGTHS,
+  SEMESTER1_2026_OPPORTUNITIES,
+  SEMESTER1_2026_ACTION_PLAN_9,
   LMS_MONTHLY_OVERVIEW_COMPARISON,
   LMS_GRADES_MONTHLY_COMPARISON,
   FULL_YEAR_2026_2027_LMS_MONTHLY_COMPARISONS,
@@ -57,6 +72,7 @@ import {
 } from '@/lib/data';
 import { printTeacherCertificate } from '@/lib/certificatePrinter';
 import { printComprehensiveLmsReport } from '@/lib/comprehensiveReportPrinter';
+import { printSemester1QesComprehensiveReport } from '@/lib/qesSemester1ReportPrinter';
 
 export interface EvaluationMonthOption {
   id: string;
@@ -107,21 +123,31 @@ export default function PlatformReportTab({
 
   const isSep = selectedMonthId === '2026-09';
   const isOct = selectedMonthId === '2026-10';
-  const isNov = !isSep && !isOct;
-  const activeMetrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : NOVEMBER_2026_LMS_METRICS;
-  const activeTeachers = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : NOVEMBER_2026_LMS_TEACHERS;
-  const activeGradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : NOVEMBER_GRADE_LEVEL_LMS_STATS;
-  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : NOVEMBER_TOP_10_INDEX_TEACHERS;
-  const activeDeptPerf = isSep ? DEPARTMENT_PERFORMANCE_LIST : isOct ? OCTOBER_DEPARTMENT_PERFORMANCE_LIST : NOVEMBER_DEPARTMENT_PERFORMANCE_LIST;
-  const activeAdminRatings = isSep ? ADMINISTRATIVE_RATINGS_LIST : isOct ? OCTOBER_ADMINISTRATIVE_RATINGS_LIST : NOVEMBER_ADMINISTRATIVE_RATINGS_LIST;
-  const activeTopOverall = isSep ? TOP_OVERALL_TEACHERS : isOct ? OCTOBER_TOP_OVERALL_TEACHERS : NOVEMBER_TOP_OVERALL_TEACHERS;
-  const activeTopDept = isSep ? TOP_DEPT_TEACHERS : isOct ? OCTOBER_TOP_DEPT_TEACHERS : NOVEMBER_TOP_DEPT_TEACHERS;
-  const activeTopLessons = isSep ? TOP_LESSONS_TEACHERS : isOct ? OCTOBER_TOP_LESSONS_TEACHERS : NOVEMBER_TOP_LESSONS_TEACHERS;
-  const activeTopGraded = isSep ? TOP_GRADED_TEACHERS : isOct ? OCTOBER_TOP_GRADED_TEACHERS : NOVEMBER_TOP_GRADED_TEACHERS;
-  const activeFollowupPending = isSep ? FOLLOWUP_PENDING_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PENDING_TEACHERS : NOVEMBER_FOLLOWUP_PENDING_TEACHERS;
-  const activeFollowupPartial = isSep ? FOLLOWUP_PARTIAL_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PARTIAL_TEACHERS : NOVEMBER_FOLLOWUP_PARTIAL_TEACHERS;
-  const activeUnassignedEval = isSep ? UNASSIGNED_EVAL_TEACHERS : isOct ? OCTOBER_UNASSIGNED_EVAL_TEACHERS : NOVEMBER_UNASSIGNED_EVAL_TEACHERS;
-  const activeZeroLesson = isSep ? ZERO_LESSON_TEACHERS : isOct ? OCTOBER_ZERO_LESSON_TEACHERS : NOVEMBER_ZERO_LESSON_TEACHERS;
+  const isNov = selectedMonthId === '2026-11';
+  const isS1 = !isSep && !isOct && !isNov;
+  const activeMetrics = isSep ? SEPTEMBER_2026_LMS_METRICS : isOct ? OCTOBER_2026_LMS_METRICS : isNov ? NOVEMBER_2026_LMS_METRICS : SEMESTER1_2026_LMS_METRICS;
+  const activeTeachers = isSep ? SEPTEMBER_2026_LMS_TEACHERS : isOct ? OCTOBER_2026_LMS_TEACHERS : isNov ? NOVEMBER_2026_LMS_TEACHERS : SEMESTER1_2026_TEACHERS;
+  const activeGradeStats = isSep ? GRADE_LEVEL_LMS_STATS : isOct ? OCTOBER_GRADE_LEVEL_LMS_STATS : isNov ? NOVEMBER_GRADE_LEVEL_LMS_STATS : SEMESTER1_2026_GRADE_STATS;
+  const activeTop10 = isSep ? TOP_10_INDEX_TEACHERS : isOct ? OCTOBER_TOP_10_INDEX_TEACHERS : isNov ? NOVEMBER_TOP_10_INDEX_TEACHERS : SEMESTER1_2026_TOP_10_TEACHERS;
+  const activeDeptPerf = isSep ? DEPARTMENT_PERFORMANCE_LIST : isOct ? OCTOBER_DEPARTMENT_PERFORMANCE_LIST : isNov ? NOVEMBER_DEPARTMENT_PERFORMANCE_LIST : SEMESTER1_2026_DEPT_PERF;
+  const s1AdminRatings = useMemo(() => {
+    return SEMESTER1_2026_TEACHERS.map(t => ({
+      name: t.name,
+      department: t.department,
+      rating: t.adminRating === 'ممتاز' || t.adminRating === 'متميز' ? 'ممتاز' : 'جيد جداً',
+      basis: t.notes,
+      hasActivity: t.hasActivityData,
+    }));
+  }, []);
+  const activeAdminRatings = isSep ? ADMINISTRATIVE_RATINGS_LIST : isOct ? OCTOBER_ADMINISTRATIVE_RATINGS_LIST : isNov ? NOVEMBER_ADMINISTRATIVE_RATINGS_LIST : s1AdminRatings;
+  const activeTopOverall = isSep ? TOP_OVERALL_TEACHERS : isOct ? OCTOBER_TOP_OVERALL_TEACHERS : isNov ? NOVEMBER_TOP_OVERALL_TEACHERS : SEMESTER1_2026_TEACHERS.slice(0, 6);
+  const activeTopDept = isSep ? TOP_DEPT_TEACHERS : isOct ? OCTOBER_TOP_DEPT_TEACHERS : isNov ? NOVEMBER_TOP_DEPT_TEACHERS : SEMESTER1_2026_TEACHERS.slice(0, 6);
+  const activeTopLessons = isSep ? TOP_LESSONS_TEACHERS : isOct ? OCTOBER_TOP_LESSONS_TEACHERS : isNov ? NOVEMBER_TOP_LESSONS_TEACHERS : [...SEMESTER1_2026_TEACHERS].sort((a, b) => b.evalAssigned - a.evalAssigned).slice(0, 6);
+  const activeTopGraded = isSep ? TOP_GRADED_TEACHERS : isOct ? OCTOBER_TOP_GRADED_TEACHERS : isNov ? NOVEMBER_TOP_GRADED_TEACHERS : [...SEMESTER1_2026_TEACHERS].sort((a, b) => b.submissionsGraded - a.submissionsGraded).slice(0, 6);
+  const activeFollowupPending = isSep ? FOLLOWUP_PENDING_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PENDING_TEACHERS : isNov ? NOVEMBER_FOLLOWUP_PENDING_TEACHERS : [...SEMESTER1_2026_TEACHERS].filter(t => t.submissionsPending > 0).sort((a, b) => b.submissionsPending - a.submissionsPending);
+  const activeFollowupPartial = isSep ? FOLLOWUP_PARTIAL_TEACHERS : isOct ? OCTOBER_FOLLOWUP_PARTIAL_TEACHERS : isNov ? NOVEMBER_FOLLOWUP_PARTIAL_TEACHERS : SEMESTER1_2026_TEACHERS.filter(t => t.evalCoveragePercent > 0 && t.evalCoveragePercent < 100);
+  const activeUnassignedEval = isSep ? UNASSIGNED_EVAL_TEACHERS : isOct ? OCTOBER_UNASSIGNED_EVAL_TEACHERS : isNov ? NOVEMBER_UNASSIGNED_EVAL_TEACHERS : SEMESTER1_2026_TEACHERS.filter(t => t.evalUnassigned > 0);
+  const activeZeroLesson = isSep ? ZERO_LESSON_TEACHERS : isOct ? OCTOBER_ZERO_LESSON_TEACHERS : isNov ? NOVEMBER_ZERO_LESSON_TEACHERS : SEMESTER1_2026_TEACHERS.filter(t => t.evalAssigned === 0 || t.solveRate < 50);
 
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -272,7 +298,7 @@ export default function PlatformReportTab({
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
             <span style={{ background: 'rgba(255,255,255,0.12)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem' }}>
-              👥 {isNov ? '46 معلماً بالدروس · 32 معلماً بالتقييمات' : isOct ? '47 معلماً بالدروس · 27 معلماً بالتقييمات' : '42 معلماً بالدروس · 26 معلماً بالتقييمات'}
+              👥 {isS1 ? '35 معلماً · 137 مادة نشطة · 17 مقرراً · 281 طالباً' : isNov ? '46 معلماً بالدروس · 32 معلماً بالتقييمات' : isOct ? '47 معلماً بالدروس · 27 معلماً بالتقييمات' : '42 معلماً بالدروس · 26 معلماً بالتقييمات'}
             </span>
             <span style={{ background: 'rgba(255,255,255,0.12)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem' }}>
               🏫 {activeMetrics.totalSections} شعبة · {activeMetrics.lessonRecords} سجل دروس · {activeMetrics.subjectSectionRecords} سجل تقييمات
@@ -352,6 +378,27 @@ export default function PlatformReportTab({
             title="طباعة التقرير الشهري المعتمد لتقييمات أداء المعلمين (PDF - A3)"
           >
             <span>👨‍🏫</span> تقرير تقييمات المعلمين
+          </button>
+
+          <button
+            onClick={printSemester1QesComprehensiveReport}
+            style={{
+              background: 'linear-gradient(135deg, #8A1538 0%, #5B0E24 100%)',
+              color: '#fff',
+              border: '1px solid rgba(255,215,0,0.45)',
+              borderRadius: '8px',
+              padding: '0.55rem 1rem',
+              fontWeight: 800,
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              boxShadow: '0 2px 8px rgba(138,21,56,0.35)',
+            }}
+            title="طباعة التقرير الشامل الفصلي لنظام قطر للتعليم — الفصل الأول 2026-2027 (12 قسماً + ملحق 137 مادة)"
+          >
+            <span>📋</span> التقرير الشامل الفصلي (PDF)
           </button>
 
           <button
@@ -679,7 +726,9 @@ export default function PlatformReportTab({
             {activeMetrics.teachersCount} <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>/ 63 كادراً</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#3B82F6' }}>
-            {isNov
+            {isS1
+              ? '35 معلماً بالتقييمات (137 مادة / 17 مقرراً) · 16 أتموا التصحيح 100% · 6 متميزون (القسم 07)'
+              : isNov
               ? '46 معلماً بالدروس (7 حققوا 100%) · 32 بالتقييمات (14 أتموا 100% تصحيح)'
               : isOct
               ? '47 معلماً بالدروس (8 حققوا 100%) · 27 بالتقييمات (11 أتموا 100% تصحيح)'
@@ -693,7 +742,7 @@ export default function PlatformReportTab({
             {activeMetrics.assignedEvaluations} <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>تقييماً مسنداً</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#10B981' }}>
-            بمعدل {(activeMetrics.assignedEvaluations / activeMetrics.totalSections).toFixed(1)} لكل شعبة · {isNov ? '42 سجلاً حقق المستهدف الكامل (5 فأكثر)' : isOct ? '28 سجلاً حقق المستهدف الأسبوعي' : '8 معلمين حققوا المعدل الأسبوعي (4 فأكثر)'}
+            بمعدل {(activeMetrics.assignedEvaluations / activeMetrics.totalSections).toFixed(1)} لكل شعبة · {isS1 ? 'من أصل 1,167 منشأ (89.1%) · معدل أسبوعي 0.65 · 127 غير مسند' : isNov ? '42 سجلاً حقق المستهدف الكامل (5 فأكثر)' : isOct ? '28 سجلاً حقق المستهدف الأسبوعي' : '8 معلمين حققوا المعدل الأسبوعي (4 فأكثر)'}
           </div>
         </div>
 
@@ -703,7 +752,7 @@ export default function PlatformReportTab({
             {activeMetrics.weightedSolveRate}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>/ المستهدف 80%</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#8B5CF6' }}>
-            {isNov ? '42 شعبة-مادة حققت المستهدف (≥80%) · الصف 7 الأعلى حلاً (73%)' : isOct ? '28 شعبة-مادة حققت المستهدف (≥80%) · الصف 9 الأعلى حلًا' : '39 شعبة-مادة حققت المستهدف (46.4%) · الصف 10 الأعلى (73.2%)'}
+            {isS1 ? '50 مادة حققت ≥80% · 47 قريبة · 37 دون 60% · الصف 7 الأعلى (76.5%) والثاني عشر (54.2%)' : isNov ? '42 شعبة-مادة حققت المستهدف (≥80%) · الصف 7 الأعلى حلاً (73%)' : isOct ? '28 شعبة-مادة حققت المستهدف (≥80%) · الصف 9 الأعلى حلًا' : '39 شعبة-مادة حققت المستهدف (46.4%) · الصف 10 الأعلى (73.2%)'}
           </div>
         </div>
 
@@ -713,30 +762,158 @@ export default function PlatformReportTab({
             {activeMetrics.gradingRate}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>({activeMetrics.gradedSubmissions.toLocaleString()} / {activeMetrics.totalSubmissions.toLocaleString()})</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#00B4D8' }}>
-            {isNov ? '14 معلماً أتموا 100% · 798 تسليماً غير مصحح' : isOct ? '11 معلماً أتموا 100% · 445 تسليماً معلقاً' : '13 معلماً أتموا 100% · 519 تسليماً غير مصحح في 40 شعبة-مادة'}
+            {isS1 ? '64 مادة مكتملة التصحيح · 1,771 تسليماً معلقاً · ربط بالنتاجات 224 (19.2%)' : isNov ? '14 معلماً أتموا 100% · 798 تسليماً غير مصحح' : isOct ? '11 معلماً أتموا 100% · 445 تسليماً معلقاً' : '13 معلماً أتموا 100% · 519 تسليماً غير مصحح في 40 شعبة-مادة'}
           </div>
         </div>
 
         <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #F59E0B' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>الدروس الإلكترونية الظاهرة</div>
+          <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>{isS1 ? 'إسناد التقييمات المنشأة' : 'الدروس الإلكترونية الظاهرة'}</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#92400E', margin: '0.2rem 0' }}>
             {activeMetrics.lessonsVisiblePercent}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>({activeMetrics.lessonsVisible.toLocaleString()} / {activeMetrics.totalLessons.toLocaleString()})</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#B45309' }}>
-            {activeMetrics.lessonsVisible.toLocaleString()} درساً ظاهراً · {activeMetrics.lessonsHidden.toLocaleString()} درساً مخفياً · {isNov ? '+713 درساً ظاهراً جديداً في نوفمبر' : isOct ? '449 درساً ظاهراً جديداً في أكتوبر' : '75 سجلاً حقق المستهدف الأسبوعي'}
+            {isS1
+              ? `${SEMESTER1_2026_LMS_METRICS.assignedEvaluations.toLocaleString()} مسنداً · ${SEMESTER1_2026_LMS_METRICS.unassignedEvaluations.toLocaleString()} غير مسند (72 بالتربية الإسلامية)`
+              : `${activeMetrics.lessonsVisible.toLocaleString()} درساً ظاهراً · ${activeMetrics.lessonsHidden.toLocaleString()} درساً مخفياً · ${isNov ? '+713 درساً ظاهراً جديداً في نوفمبر' : isOct ? '449 درساً ظاهراً جديداً في أكتوبر' : '75 سجلاً حقق المستهدف الأسبوعي'}`}
           </div>
         </div>
 
         <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #EC4899' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>اكتمال بنية الدروس (أقسام)</div>
+          <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>{isS1 ? 'لوحة صدارة الطالب والمعلمين' : 'اكتمال بنية الدروس (أقسام)'}</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#831843', margin: '0.2rem 0' }}>
-            {activeMetrics.lessonsValidPercent}% <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>({activeMetrics.lessonsValid.toLocaleString()} / {activeMetrics.totalLessons.toLocaleString()})</span>
+            {isS1 ? `${SEMESTER1_2026_LMS_METRICS.studentLeaderboardRate}%` : `${activeMetrics.lessonsValidPercent}%`} <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#64748B' }}>{isS1 ? '(195 / 283 طالباً)' : `(${activeMetrics.lessonsValid.toLocaleString()} / ${activeMetrics.totalLessons.toLocaleString()})`}</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: '#DB2777' }}>
-            {activeMetrics.lessonsValid.toLocaleString()} درساً تحتوي أقساماً · {activeMetrics.totalLessons - activeMetrics.lessonsValid} درساً دون أقسام
+            {isS1
+              ? '3,141 نقطة · 54 طالباً L5+ · صدارة المعلمين: 23/57 تجاوزوا L0 (40.4%)'
+              : `${activeMetrics.lessonsValid.toLocaleString()} درساً تحتوي أقساماً · ${activeMetrics.totalLessons - activeMetrics.lessonsValid} درساً دون أقسام`}
           </div>
         </div>
       </div>
+
+      {/* ── Semester 1 Official Highlights Panel (Matrix, Leaderboards, Action Plan) ── */}
+      {isS1 && (
+        <div style={{ ...cardStyle, borderRight: '5px solid #8A1538', marginBottom: '1.25rem', background: '#FFFDFB' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#8A1538' }}>
+                📌 ملخص التقرير الشامل الفصلي المعتمد — الفصل الدراسي الأول 2026–2027م (19 ديسمبر 2026)
+              </h3>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#475569' }}>
+                الفترة المشمولة: 23 أغسطس – 19 ديسمبر 2026 | 137 مادة نشطة | 35 معلماً | 20 شعبة | 281 طالباً (283 بسجل لوحة الصدارة)
+              </p>
+            </div>
+            <button
+              onClick={printSemester1QesComprehensiveReport}
+              style={{ background: '#8A1538', color: '#fff', border: 'none', borderRadius: '8px', padding: '0.45rem 0.9rem', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer' }}
+            >
+              🖨️ طباعة التقرير الكامل (23 صفحة / 137 مادة)
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
+            {[
+              { ...SEMESTER1_2026_TEACHER_MATRIX.highRegular, color: '#166534', bg: '#DCFCE7' },
+              { ...SEMESTER1_2026_TEACHER_MATRIX.regularSupport, color: '#1E40AF', bg: '#EFF6FF' },
+              { ...SEMESTER1_2026_TEACHER_MATRIX.highDelayed, color: '#92400E', bg: '#FEF3C7' },
+              { ...SEMESTER1_2026_TEACHER_MATRIX.followupPriority, color: '#991B1B', bg: '#FEE2E2' },
+            ].map((q, idx) => (
+              <div key={idx} style={{ background: q.bg, borderRadius: '10px', padding: '0.7rem 0.85rem', border: '1px solid rgba(0,0,0,0.06)' }}>
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, color: q.color, marginBottom: '0.25rem' }}>{q.label}</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: q.color }}>{q.count} معلمين</div>
+                <div style={{ fontSize: '0.68rem', color: '#334155', marginTop: '0.2rem', lineHeight: 1.4 }}>{q.teachers.join('، ')}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+            <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '0.85rem', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#0F2044', marginBottom: '0.5rem' }}>🎮 لوحة صدارة الطالب حسب الصف (دورة 13/12/2026)</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.72rem' }}>
+                <thead>
+                  <tr style={{ background: '#0F2044', color: '#fff' }}>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>الصف</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>النشطون</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>المشاركة</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>النقاط</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>متوسط المستوى</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SEMESTER1_2026_STUDENT_LEADERBOARD_BY_GRADE.map((g, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '0.35rem', fontWeight: 800 }}>{g.grade}</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center' }}>{g.active}/{g.students}</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 800, color: g.rate >= 75 ? '#166534' : g.rate < 40 ? '#991B1B' : '#92400E' }}>{g.rate}%</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 800 }}>{g.points}</td>
+                      <td style={{ padding: '0.35rem', textAlign: 'center' }}>{g.avgLevel}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ fontSize: '0.69rem', color: '#475569', marginTop: '0.45rem' }}>{SEMESTER1_2026_STUDENT_CUMULATIVE_LEADERS}</div>
+            </div>
+
+            <div style={{ background: '#FFF7ED', borderRadius: '10px', padding: '0.85rem', border: '1px solid #FDBA74' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#8A1538', marginBottom: '0.45rem' }}>🏅 لوحة صدارة المعلمين (سياسة التكريم الرسمية)</div>
+              <p style={{ margin: '0 0 0.5rem', fontSize: '0.73rem', color: '#7C2D12', lineHeight: 1.55 }}>{SEMESTER1_2026_LEADERBOARD_POLICY_NOTE}</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', fontSize: '0.7rem' }}>
+                {SEMESTER1_2026_TEACHER_LEVEL_DIST.map((d) => (
+                  <span key={d.level} style={{ background: '#fff', border: '1px solid #FED7AA', borderRadius: '6px', padding: '0.18rem 0.45rem', fontWeight: 700, color: '#9A3412' }}>
+                    L{d.level}: {d.count}
+                  </span>
+                ))}
+              </div>
+              <div style={{ marginTop: '0.6rem', fontSize: '0.73rem', color: '#0F2044', fontWeight: 800 }}>
+                المتميزون الـ 6 وفق الاستخدام الفعال: {SEMESTER1_2026_DISTINGUISHED_6.map(d => d.name).join(' · ')}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
+            <div style={{ background: '#F0FDF4', borderRadius: '10px', padding: '0.75rem 0.9rem', border: '1px solid #BBF7D0' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#166534', marginBottom: '0.35rem' }}>✅ أبرز نقاط القوة (7 محاور)</div>
+              <ul style={{ margin: 0, paddingRight: '1.1rem', fontSize: '0.72rem', color: '#14532D', lineHeight: 1.55 }}>
+                {SEMESTER1_2026_STRENGTHS.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+            </div>
+            <div style={{ background: '#FEF2F2', borderRadius: '10px', padding: '0.75rem 0.9rem', border: '1px solid #FECACA' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#991B1B', marginBottom: '0.35rem' }}>🎯 فرص التحسين والأولويات (7 محاور)</div>
+              <ul style={{ margin: 0, paddingRight: '1.1rem', fontSize: '0.72rem', color: '#7F1D1D', lineHeight: 1.55 }}>
+                {SEMESTER1_2026_OPPORTUNITIES.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+            </div>
+          </div>
+
+          <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '0.8rem', border: '1px solid #E2E8F0' }}>
+            <div style={{ fontSize: '0.83rem', fontWeight: 900, color: '#0F2044', marginBottom: '0.45rem' }}>🗓️ خطة العمل للفصل الدراسي الثاني (9 إجراءات — الجدول 17)</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.71rem' }}>
+                <thead>
+                  <tr style={{ background: '#0F2044', color: '#fff' }}>
+                    <th style={{ padding: '0.35rem', textAlign: 'center' }}>#</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>الإجراء</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>المسؤول</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>التوقيت</th>
+                    <th style={{ padding: '0.35rem', textAlign: 'right' }}>مؤشر التحقق</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SEMESTER1_2026_ACTION_PLAN_9.map((a) => (
+                    <tr key={a.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '0.35rem', textAlign: 'center', fontWeight: 800 }}>{a.id}</td>
+                      <td style={{ padding: '0.35rem', fontWeight: 700, color: '#0F2044' }}>{a.action}</td>
+                      <td style={{ padding: '0.35rem', color: '#475569' }}>{a.owner}</td>
+                      <td style={{ padding: '0.35rem', color: '#475569' }}>{a.timing}</td>
+                      <td style={{ padding: '0.35rem', fontWeight: 700, color: '#166534' }}>{a.kpi}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── 3. Navigation Sub-Tabs ── */}
       <div
@@ -901,7 +1078,7 @@ export default function PlatformReportTab({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 900, color: '#0F2044', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span>🥇</span> أعلى عشرة معلمين في مؤشر متابعة المنصة (سبتمبر 2026)
+                  <span>🥇</span> {isS1 ? 'المعلمون المتميزون وفق مؤشرات الاستخدام الفعال — الفصل الأول (6 معلمين)' : `أعلى عشرة معلمين في مؤشر متابعة المنصة (${currentMonthObj.label})`}
                 </h3>
                 <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748B' }}>
                   ترتيب تحليلي مقترح مبني على مؤشرات المنصة الرسمية من أصل 43 معلماً ببيانات نشاط. الدرجة من 100.
@@ -1211,7 +1388,7 @@ export default function PlatformReportTab({
 
                 <div style={{ background: 'rgba(255,255,255,0.1)', padding: '0.4rem 0.8rem', borderRadius: '8px', fontSize: '0.75rem' }}>
                   <span style={{ color: '#94A3B8' }}>حالة الاعتماد: </span>
-                  <strong style={{ color: '#34D399' }}>تقارير سبتمبر وأكتوبر ونوفمبر 2026 معتمدة رسمياً</strong>
+                  <strong style={{ color: '#34D399' }}>تقارير سبتمبر وأكتوبر ونوفمبر والفصل الأول الشامل (19 ديسمبر 2026) معتمدة رسمياً</strong>
                 </div>
               </div>
 
@@ -1272,7 +1449,7 @@ export default function PlatformReportTab({
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.72rem', background: '#DCFCE7', color: '#065F46', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>
-                    ✓ 3 أشهر معتمدة رسمياً (سبتمبر، أكتوبر، نوفمبر)
+                    ✓ 4 تقارير معتمدة (سبتمبر، أكتوبر، نوفمبر، الفصل الأول الشامل 19 ديسمبر)
                   </span>
                   <span style={{ fontSize: '0.72rem', background: '#F1F5F9', color: '#475569', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 700 }}>
                     10 أشهر أكاديمية
