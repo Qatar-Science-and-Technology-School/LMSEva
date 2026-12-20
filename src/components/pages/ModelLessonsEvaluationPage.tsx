@@ -6,6 +6,8 @@ import { invalidateCache } from '@/lib/firestoreDb';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { RichBulletTextarea, FormattedReportPoints } from '@/components/RichBulletTextarea';
 import { syncOperationalPlan } from '@/lib/operationalPlanData';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import * as XLSX from 'xlsx';
 import {
   generateIcsForLesson,
@@ -334,6 +336,7 @@ export default function ModelLessonsEvaluationPage({ currentUser, selectedYear: 
       showToast('يرجى اختيار المعلم', 'error');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(schedDate, 'تاريخ الحصة المجدولة')) return;
     const teacher = teachers.find(t => t.id === schedTeacherId);
     if (!teacher) {
       showToast('المعلم المحدد غير صالح', 'error');
@@ -900,6 +903,7 @@ export default function ModelLessonsEvaluationPage({ currentUser, selectedYear: 
       if (isManual) showToast('⚠️ يرجى اختيار اسم المعلم أولاً لحفظ التقييم', 'error');
       return;
     }
+    if (isManual && !guardSchoolWorkdayOrAlert(date, 'تاريخ الحصة المقيمة')) return;
 
     const t = teachers.find(item => item.id === teacherId);
     if (!t) return;
@@ -2731,8 +2735,7 @@ ${SCHOOL_NAME}`
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.3rem' }}>
                     التاريخ <span style={{ color: '#64748B', fontWeight: 500 }}>(Date)</span> *
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     disabled={!isAdmin}
                     value={date}
                     onChange={e => {
@@ -4152,8 +4155,7 @@ ${SCHOOL_NAME}`
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.3rem' }}>
                   تاريخ الحصة * ({getArabicDay(schedDate)})
                 </label>
-                <input
-                  type="date"
+                <SchoolDateInput
                   value={schedDate}
                   onChange={e => setSchedDate(e.target.value)}
                   style={{ width: '100%', padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1.5px solid #CBD5E1', fontSize: '0.85rem', fontWeight: 700 }}

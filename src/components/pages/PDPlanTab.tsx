@@ -7,6 +7,8 @@ import {
   Edit3, Trash2, Plus, ArrowUp, ArrowDown, RotateCcw, X, Save
 } from 'lucide-react';
 import { OfficialReportHeader } from './PDReports';
+import { isPrimarySemester1, getScopedStorageKey } from '@/lib/semesterContext';
+import EmptySemesterState from '@/components/EmptySemesterState';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
 import { type Teacher, type Department, resolveTeacherDepartment, getDepartmentStaffCount } from '@/lib/data';
@@ -550,7 +552,7 @@ export default function PDPlanTab({
   const [customRows, setCustomRows] = useState<PlanRow[] | null>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('qstss_custom_pd_plan_2627');
+        const saved = localStorage.getItem(getScopedStorageKey('qstss_custom_pd_plan_2627'));
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.error('Failed to parse custom plan rows:', e);
@@ -563,7 +565,7 @@ export default function PDPlanTab({
   const [deletedRowIds, setDeletedRowIds] = useState<string[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('qstss_deleted_plan_row_ids');
+        const saved = localStorage.getItem(getScopedStorageKey('qstss_deleted_plan_row_ids'));
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.error('Failed to parse deleted plan rows:', e);
@@ -581,13 +583,13 @@ export default function PDPlanTab({
         if (Array.isArray(cloudData.customRows) && cloudData.customRows.length > 0) {
           setCustomRows(cloudData.customRows);
           try {
-            localStorage.setItem('qstss_custom_pd_plan_2627', JSON.stringify(cloudData.customRows));
+            localStorage.setItem(getScopedStorageKey('qstss_custom_pd_plan_2627'), JSON.stringify(cloudData.customRows));
           } catch (e) {}
         }
         if (Array.isArray(cloudData.deletedRowIds) && cloudData.deletedRowIds.length > 0) {
           setDeletedRowIds(cloudData.deletedRowIds);
           try {
-            localStorage.setItem('qstss_deleted_plan_row_ids', JSON.stringify(cloudData.deletedRowIds));
+            localStorage.setItem(getScopedStorageKey('qstss_deleted_plan_row_ids'), JSON.stringify(cloudData.deletedRowIds));
           } catch (e) {}
         }
       })
@@ -1037,6 +1039,10 @@ export default function PDPlanTab({
   const handlePrint = () => {
     window.print();
   };
+
+  if (!isPrimarySemester1() && (!customRows || customRows.length === 0)) {
+    return <EmptySemesterState pageTitle="خطة التطوير المهني" />;
+  }
 
   return (
     <div className="pd-plan-container">

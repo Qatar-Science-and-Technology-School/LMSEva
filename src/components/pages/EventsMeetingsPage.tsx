@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { User, isSuperAdmin } from '@/lib/data';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import {
   EventMeetingItem,
   EventCategory,
@@ -551,6 +553,7 @@ export default function EventsMeetingsPage({
       alert('يرجى إدخال عنوان الفعالية أو الاجتماع');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(formData.date, 'تاريخ الفعالية / الاجتماع')) return;
 
     const objectives = formData.objectivesText
       .split('\n')
@@ -2494,8 +2497,7 @@ export default function EventsMeetingsPage({
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
                     التاريخ: *
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     value={formData.date}
                     onChange={e => setFormData({ ...formData, date: e.target.value })}
                     style={{

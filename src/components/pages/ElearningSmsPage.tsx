@@ -1,6 +1,9 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
+import { stampLetterheadOnJsPdf, getJsPdfSafeContentBox } from '@/lib/letterhead';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import { 
   MessageSquare, Send, Calendar, Download, Printer, Plus, Search, 
   Trash2, Edit3, Copy, Check, Filter, Smartphone, X, FileText, 
@@ -140,6 +143,7 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
       alert('غير مصرح لك بإضافة أو تعديل الرسائل.');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(formData.sentDate, 'تاريخ إرسال الرسالة')) return;
     if (!formData.title.trim() || !formData.messageText.trim() || !formData.sentDate) {
       alert('يرجى ملء كافة الحقول: عنوان الرسالة، نص الرسالة، وتاريخ الإرسال');
       return;
@@ -262,11 +266,9 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
         compress: true
       });
 
-      const pageWidth = 297;
-      const pageHeight = 210;
-      const margin = 8;
-      const availableWidth = pageWidth - (margin * 2);
-      const availableHeight = pageHeight - (margin * 2);
+      const box = getJsPdfSafeContentBox('landscape', 'A4');
+      const availableWidth = box.widthMm;
+      const availableHeight = box.heightMm;
 
       const canvasWidth = canvas.width;
       const canvasHeight = canvas.height;
@@ -275,20 +277,21 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
 
       let renderWidth = availableWidth;
       let renderHeight = availableHeight;
-      let offsetX = margin;
-      let offsetY = margin;
+      let offsetX = box.xMm;
+      let offsetY = box.yMm;
 
       if (canvasAspectRatio > pageAspectRatio) {
         renderWidth = availableWidth;
         renderHeight = availableWidth / canvasAspectRatio;
-        offsetY = margin + ((availableHeight - renderHeight) / 2);
+        offsetY = box.yMm + ((availableHeight - renderHeight) / 2);
       } else {
         renderHeight = availableHeight;
         renderWidth = availableHeight * canvasAspectRatio;
-        offsetX = margin + ((availableWidth - renderWidth) / 2);
+        offsetX = box.xMm + ((availableWidth - renderWidth) / 2);
       }
 
       pdf.addImage(imgData, 'PNG', offsetX, offsetY, renderWidth, renderHeight, undefined, 'FAST');
+      await stampLetterheadOnJsPdf(pdf, 'landscape', 'A4');
       pdf.save(`تقرير_رسائل_أولياء_الأمور_Elearning_SMS_${yearFilter || '2026-2027'}.pdf`);
     } catch (err) {
       console.error('Failed to generate PDF:', err);
@@ -824,8 +827,7 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
                   📅 تاريخ الإرسال: <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <div style={{ position: 'relative' }}>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     required
                     value={formData.sentDate}
                     onChange={(e) => setFormData({ ...formData, sentDate: e.target.value })}

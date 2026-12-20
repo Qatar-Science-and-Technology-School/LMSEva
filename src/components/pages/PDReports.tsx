@@ -7,6 +7,7 @@ import {
   FileSpreadsheet, Sparkles, BookOpen, AlertCircle, FileText
 } from 'lucide-react';
 import { SCHOOL_NAME, getDeptName } from '@/lib/data';
+import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
 import type { Workshop, IndividualPDRecord, PDAttendee } from '@/lib/pdData';
 import { extractRecordMonth, PD_MONTH_OPTIONS, parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
 import { MonthlyWorkshopsReport, MonthlyIndividualReport } from './PDMonthlyReports';
@@ -246,6 +247,7 @@ export async function downloadReportAsPdf(
       pdf.addImage(imgData, 'PNG', xOffset, yOffset, renderWidth, renderHeight, undefined, 'FAST');
     }
 
+    await stampLetterheadOnJsPdf(pdf, 'landscape', 'A3');
     const cleanName = defaultFileName.replace(/[/\\?%*:|"<>]/g, '-').trim();
     pdf.save(`${cleanName}.pdf`);
   } catch (error) {

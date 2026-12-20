@@ -7,6 +7,7 @@ import { db, DailyTask, Achievement, ElearningSms } from './data';
 import { loadEventsMeetings, EventMeetingItem } from './eventsMeetingsData';
 import { loadSelfDevelopmentRecords, SelfDevelopmentRecord } from './selfDevelopmentData';
 import { getCollection, saveCollection, COLLECTIONS, isAuthorizedToSave } from './firestoreDb';
+import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
 import { injectOfficialLetterhead } from './letterhead';
 
 export type ExecutionStatus = 'تم التنفيذ' | 'لم يتم التنفيذ' | 'غير محدد';
@@ -671,10 +672,14 @@ export async function syncOperationalPlan(
 
 // ─── Persistence Helpers (LocalStorage + Firestore) ─────────────────────────
 export async function loadOperationalPlan(academicYear: string = '2026-2027'): Promise<OperationalPlanState> {
+  const isPrimary = isPrimarySemester1(academicYear);
+  const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, academicYear);
   let localParsed: OperationalPlanState | null = null;
   if (typeof window !== 'undefined') {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(STORAGE_KEY_V1);
+      const stored = isPrimary
+        ? (localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(STORAGE_KEY_V1))
+        : localStorage.getItem(scopedKey);
       if (stored) {
         const parsed = JSON.parse(stored) as OperationalPlanState;
         if (parsed && Array.isArray(parsed.objectives) && Array.isArray(parsed.actions)) {
@@ -686,8 +691,8 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
     }
   }
 
-  if (localParsed && localParsed.actions.length > 0) {
-    return syncOperationalPlan(localParsed, academicYear, false);
+  if (localParsed && (localParsed.actions.length > 0 || !isPrimary)) {
+    return isPrimary ? syncOperationalPlan(localParsed, academicYear, false) : localParsed;
   }
 
   // Fallback: Attempt Firestore collection
@@ -705,14 +710,25 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
           syncStatus: 'success',
           academicYear: docState.academicYear || academicYear,
         };
-        return syncOperationalPlan(cloudState, academicYear, false);
+        return isPrimary ? syncOperationalPlan(cloudState, academicYear, false) : cloudState;
       }
     }
   } catch (err) {
     console.warn('Error reading operational plan from Firestore:', err);
   }
 
-  // If completely empty, perform initial live extraction and seed
+  if (!isPrimary) {
+    return {
+      objectives: [],
+      actions: [],
+      excludedSourceIds: [],
+      lastSyncedAt: new Date().toISOString(),
+      syncStatus: 'idle',
+      academicYear,
+    };
+  }
+
+  // If completely empty in S1 2026-2027, perform initial live extraction and seed
   const initialState: OperationalPlanState = {
     objectives: DEFAULT_OPERATIONAL_OBJECTIVES.map(o => ({ ...o })),
     actions: [],
@@ -734,7 +750,8 @@ export async function saveOperationalPlan(state: OperationalPlanState): Promise<
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(state));
+      const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, state.academicYear);
+      localStorage.setItem(scopedKey, JSON.stringify(state));
       window.dispatchEvent(new CustomEvent('qstss_operational_plan_updated', { detail: { academicYear: state.academicYear, timestamp: Date.now() } }));
     } catch (e) {
       console.error('Error saving operational plan to localStorage:', e);

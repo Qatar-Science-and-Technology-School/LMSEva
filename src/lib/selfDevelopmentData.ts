@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
 import { parsePDDateTimestamp } from './pdData';
 
 export function sortSelfDevRecordsNewestFirst<T extends Partial<SelfDevelopmentRecord>>(list: T[]): T[] {
@@ -924,14 +925,14 @@ export const INITIAL_SELF_DEVELOPMENT_RECORDS: SelfDevelopmentRecord[] = (() => 
 const STORAGE_PREFIX = 'qstss_self_development_records_v1_';
 
 export function getSelfDevelopmentStorageKey(academicYear: string = '2026-2027'): string {
-  return `${STORAGE_PREFIX}${academicYear}`;
+  return getScopedStorageKey(`${STORAGE_PREFIX}${academicYear}`, academicYear);
 }
 
-// مزامنة فورية في الخلفية مع Firebase Firestore
-if (typeof window !== 'undefined') {
+// مزامنة فورية في الخلفية مع Firebase Firestore (للفصل الدراسي الأول الأساسي فقط عند الإقلاع)
+if (typeof window !== 'undefined' && isPrimarySemester1()) {
   try {
     getCollection<SelfDevelopmentRecord>(COLLECTIONS.selfDevelopment).then(cloudItems => {
-      if (cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_self_development') !== '1') {
+      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_self_development') !== '1') {
         const key = getSelfDevelopmentStorageKey('2026-2027');
         localStorage.setItem(key, JSON.stringify(cloudItems));
         window.dispatchEvent(
@@ -945,39 +946,43 @@ if (typeof window !== 'undefined') {
 }
 
 export function loadSelfDevelopmentRecords(academicYear: string = '2026-2027'): SelfDevelopmentRecord[] {
-  if (typeof window === 'undefined') return sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS);
+  if (typeof window === 'undefined') return isPrimarySemester1(academicYear) ? sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS) : [];
   try {
     const key = getSelfDevelopmentStorageKey(academicYear);
     const stored = localStorage.getItem(key);
     if (stored) {
       const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // فحص السجلات وتضمين أي ورشة جديدة من القائمة المعتمدة دون أي تكرار
-        let isUpdated = false;
-        const mergedList = [...parsed];
-        for (const candidate of INITIAL_SELF_DEVELOPMENT_RECORDS) {
-          if (!isDuplicateSelfDevRecord(candidate, mergedList)) {
-            mergedList.push(candidate);
-            isUpdated = true;
+      if (Array.isArray(parsed)) {
+        if (!isPrimarySemester1(academicYear)) return sortSelfDevRecordsNewestFirst(parsed);
+        if (parsed.length > 0) {
+          // فحص السجلات وتضمين أي ورشة جديدة من القائمة المعتمدة دون أي تكرار
+          let isUpdated = false;
+          const mergedList = [...parsed];
+          for (const candidate of INITIAL_SELF_DEVELOPMENT_RECORDS) {
+            if (!isDuplicateSelfDevRecord(candidate, mergedList)) {
+              mergedList.push(candidate);
+              isUpdated = true;
+            }
           }
-        }
-        const sortedList = sortSelfDevRecordsNewestFirst(mergedList);
-        if (isUpdated) {
-          try {
-            localStorage.setItem(key, JSON.stringify(sortedList));
-          } catch (e) {}
+          const sortedList = sortSelfDevRecordsNewestFirst(mergedList);
+          if (isUpdated) {
+            try {
+              localStorage.setItem(key, JSON.stringify(sortedList));
+            } catch (e) {}
+            return sortedList;
+          }
           return sortedList;
         }
-        return sortedList;
       }
     }
-    // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً
+    if (!isPrimarySemester1(academicYear)) return [];
+    // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً (الفصل الأول 2026-2027 فقط)
     const sortedInitial = sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS);
     saveSelfDevelopmentRecords(sortedInitial, academicYear);
     return sortedInitial;
   } catch (error) {
     console.error('Error loading self development records:', error);
-    return sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS);
+    return isPrimarySemester1(academicYear) ? sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS) : [];
   }
 }
 

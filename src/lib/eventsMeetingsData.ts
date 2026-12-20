@@ -4,6 +4,7 @@
 // التقرير الشهري المعتمد لشهر سبتمبر 2026م (العام الأكاديمي 2026-2027)
 // =============================================================================
 import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
 
 export type EventCategory = 'اجتماع' | 'فعالية' | 'زيارة' | 'ورشة' | 'مسابقة' | 'مهمة';
 
@@ -769,12 +770,13 @@ export const INITIAL_EVENTS_MEETINGS: EventMeetingItem[] = [
 
 // LocalStorage Persistence Key - Updated to v5 to strictly flush any previous mock data
 const LOCAL_STORAGE_KEY = 'qstss_events_meetings_september_2026_v5';
+const getEventsKey = () => getScopedStorageKey(LOCAL_STORAGE_KEY);
 
-// Background sync from Firestore to keep local storage updated
-if (typeof window !== 'undefined') {
+// Background sync from Firestore to keep local storage updated (S1 primary only at module init)
+if (typeof window !== 'undefined' && isPrimarySemester1()) {
   try {
     getCollection<EventMeetingItem>(COLLECTIONS.eventsMeetings).then(cloudItems => {
-      if (cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_events_meetings') !== '1') {
+      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_events_meetings') !== '1') {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cloudItems));
         window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated'));
       }
@@ -783,21 +785,23 @@ if (typeof window !== 'undefined') {
 }
 
 export function loadEventsMeetings(): EventMeetingItem[] {
-  if (typeof window === 'undefined') return INITIAL_EVENTS_MEETINGS;
+  if (typeof window === 'undefined') return isPrimarySemester1() ? INITIAL_EVENTS_MEETINGS : [];
+  const key = getEventsKey();
   try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const saved = localStorage.getItem(key);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+      if (Array.isArray(parsed)) {
+        if (parsed.length > 0 || !isPrimarySemester1()) return parsed;
       }
     }
   } catch (err) {
     console.error('Error loading events & meetings from localStorage:', err);
   }
-  // If not found or outdated mock data, save initial official data
+  if (!isPrimarySemester1()) return [];
+  // If not found or outdated mock data, save initial official data (S1 2026-2027 only)
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_EVENTS_MEETINGS));
+    localStorage.setItem(key, JSON.stringify(INITIAL_EVENTS_MEETINGS));
     saveCollection(COLLECTIONS.eventsMeetings, INITIAL_EVENTS_MEETINGS).catch(() => {});
   } catch (e) {}
   return INITIAL_EVENTS_MEETINGS;
@@ -810,7 +814,7 @@ export function saveEventsMeetings(items: EventMeetingItem[]): void {
     return;
   }
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(getEventsKey(), JSON.stringify(items));
     window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated'));
   } catch (err) {
     console.error('Error saving events & meetings to localStorage:', err);

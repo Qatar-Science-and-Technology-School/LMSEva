@@ -1,4 +1,5 @@
 import { firestore } from './firebase';
+import { resolveScopedCollectionName, isPrimarySemester1 } from './semesterContext';
 import {
   collection,
   doc,
@@ -83,10 +84,9 @@ export const LEGACY_LOCAL_STORAGE_KEYS: Record<string, readonly string[]> = {
 type CollectionName = typeof COLLECTIONS[keyof typeof COLLECTIONS];
 
 export function resolveCollectionName(name: string): CollectionName {
-  if (name in COLLECTIONS) {
-    return COLLECTIONS[name as keyof typeof COLLECTIONS];
-  }
-  return name as CollectionName;
+  const base =
+    name in COLLECTIONS ? COLLECTIONS[name as keyof typeof COLLECTIONS] : name;
+  return resolveScopedCollectionName(base) as CollectionName;
 }
 
 function sanitizeDocId(rawId?: string): string {
@@ -99,7 +99,22 @@ function sanitizeDocId(rawId?: string): string {
 function readLocalBackup<T>(colName: string): T[] | null {
   if (typeof window === 'undefined') return null;
   const oldKeys = LEGACY_LOCAL_STORAGE_KEYS[colName];
-  if (!oldKeys) return null;
+  if (!oldKeys) {
+    // Scoped (non-primary) semester collection backup key
+    if (colName.includes('__')) {
+      const scopedVal = localStorage.getItem(`qstss_scoped_${colName}`);
+      if (scopedVal) {
+        try {
+          const parsed = JSON.parse(scopedVal);
+          if (Array.isArray(parsed)) return parsed as T[];
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return null;
+  }
+  if (!isPrimarySemester1() && colName.includes('__')) return null;
   for (const oldKey of oldKeys) {
     const localVal = localStorage.getItem(oldKey);
     if (localVal) {
@@ -119,14 +134,15 @@ function readLocalBackup<T>(colName: string): T[] | null {
 function writeLocalBackup<T>(colName: string, data: T[], isLocalSave = false) {
   if (typeof window === 'undefined') return;
   const oldKeys = LEGACY_LOCAL_STORAGE_KEYS[colName];
-  if (oldKeys && oldKeys[0]) {
+  const targetKey = oldKeys && oldKeys[0] ? oldKeys[0] : colName.includes('__') ? `qstss_scoped_${colName}` : '';
+  if (targetKey) {
     try {
-      localStorage.setItem(oldKeys[0], JSON.stringify(data));
+      localStorage.setItem(targetKey, JSON.stringify(data));
       if (isLocalSave) {
         localStorage.setItem(`qstss_ts_${colName}`, String(Date.now()));
       }
     } catch (e) {
-      console.warn(`[LocalStorage] Quota warning when writing ${oldKeys[0]}:`, e);
+      console.warn(`[LocalStorage] Quota warning when writing ${targetKey}:`, e);
     }
   }
 }

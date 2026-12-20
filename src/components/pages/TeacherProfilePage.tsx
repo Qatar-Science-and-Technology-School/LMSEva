@@ -64,6 +64,8 @@ import {
 } from 'recharts';
 import PrintHeader from '@/components/PrintHeader';
 import { injectOfficialLetterhead } from '@/lib/letterhead';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 
 export type TeacherProfileTab =
   | 'overview'
@@ -568,6 +570,7 @@ export default function TeacherProfilePage({
       alert('يرجى إدخال الرابط (Link From Teams)');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(dlDate, 'تاريخ حصة التعلم عن بعد')) return;
     setSavingDl(true);
     try {
       const now = new Date().toISOString();
@@ -1953,8 +1956,7 @@ export default function TeacherProfilePage({
                     <label className="form-label" style={{ fontSize: '0.78rem', fontWeight: 900, color: '#0F2044' }}>
                       {tr(`اليوم والتاريخ (${getArabicDayName(dlDate)}) *`, `Day & Date (${trDay(getArabicDayName(dlDate))}) *`)}
                     </label>
-                    <input
-                      type="date"
+                    <SchoolDateInput
                       className="form-input"
                       value={dlDate}
                       onChange={e => setDlDate(e.target.value)}

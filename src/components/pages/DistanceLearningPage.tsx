@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { db, isSuperAdmin, getDeptName, type User, type Teacher, type Department } from '@/lib/data';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import {
   DistanceLearningRecord,
   DistanceLearningReason,
@@ -214,6 +216,7 @@ export default function DistanceLearningPage({
       alert('يرجى اختيار المعلم وإدخال الرابط (Link From Teams)');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(tlDate, 'تاريخ حصة التعلم عن بعد')) return;
     const now = new Date().toISOString();
     const gradeNumMatch = tlClassCode.match(/\d+/);
     const gradeNum = gradeNumMatch ? gradeNumMatch[0] : '7';
@@ -375,6 +378,8 @@ export default function DistanceLearningPage({
       alert('يرجى كتابة اسم الطالب وفعالية التعلم عن بعد');
       return;
     }
+    if (!guardSchoolWorkdayOrAlert(formData.fromDate, 'تاريخ بداية التعلم عن بعد')) return;
+    if (!guardSchoolWorkdayOrAlert(formData.toDate, 'تاريخ نهاية التعلم عن بعد')) return;
 
     const gradeNumberMatch = formData.grade.match(/\d+/);
     const gradeNum = gradeNumberMatch ? gradeNumberMatch[0] : (formData.grade.includes('تاسع') ? '9' : formData.grade.includes('عاشر') ? '10' : formData.grade.includes('حادي') ? '11' : '12');
@@ -1485,8 +1490,7 @@ export default function DistanceLearningPage({
                   <label className="form-label" style={{ fontSize: '0.78rem', fontWeight: 800 }}>
                     اليوم والتاريخ ({getArabicDayName(tlDate)}) *
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     className="form-input"
                     value={tlDate}
                     onChange={e => setTlDate(e.target.value)}
@@ -2676,8 +2680,7 @@ export default function DistanceLearningPage({
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.35rem' }}>
                     من تاريخ <span style={{ color: '#DC2626' }}>*</span>
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     required
                     value={formData.fromDate}
                     onChange={e => handleDateChange(e.target.value, formData.toDate)}
@@ -2696,8 +2699,7 @@ export default function DistanceLearningPage({
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.35rem' }}>
                     إلى تاريخ <span style={{ color: '#DC2626' }}>*</span>
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     required
                     value={formData.toDate}
                     onChange={e => handleDateChange(formData.fromDate, e.target.value)}

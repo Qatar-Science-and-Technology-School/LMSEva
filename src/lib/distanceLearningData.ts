@@ -6,6 +6,7 @@
 
 import { SECTIONS_LMS_STATS } from './lmsReportSeptember2026';
 import { getCollection, saveCollection, saveDocument, deleteDocument, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
 
 export type DistanceLearningReason =
   | 'عذر طبي'
@@ -552,14 +553,14 @@ export const INITIAL_DISTANCE_LEARNING_RECORDS: DistanceLearningRecord[] = [
 const STORAGE_PREFIX = 'qstss_distance_learning_records_';
 
 export function getDistanceLearningStorageKey(academicYear: string = '2026-2027'): string {
-  return `${STORAGE_PREFIX}${academicYear}`;
+  return getScopedStorageKey(`${STORAGE_PREFIX}${academicYear}`, academicYear);
 }
 
-// مزامنة فورية في الخلفية مع Firebase Firestore
-if (typeof window !== 'undefined') {
+// مزامنة فورية في الخلفية مع Firebase Firestore (للفصل الدراسي الأول الأساسي فقط عند الإقلاع)
+if (typeof window !== 'undefined' && isPrimarySemester1()) {
   try {
     getCollection<DistanceLearningRecord>(COLLECTIONS.distanceLearning).then(cloudItems => {
-      if (cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_distance_learning') !== '1') {
+      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_distance_learning') !== '1') {
         const key = getDistanceLearningStorageKey('2026-2027');
         localStorage.setItem(key, JSON.stringify(cloudItems));
         window.dispatchEvent(new CustomEvent('qstss_distance_learning_updated', { detail: { academicYear: '2026-2027', count: cloudItems.length } }));
@@ -569,22 +570,23 @@ if (typeof window !== 'undefined') {
 }
 
 export function loadDistanceLearningRecords(academicYear: string = '2026-2027'): DistanceLearningRecord[] {
-  if (typeof window === 'undefined') return INITIAL_DISTANCE_LEARNING_RECORDS;
+  if (typeof window === 'undefined') return isPrimarySemester1(academicYear) ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
   try {
     const key = getDistanceLearningStorageKey(academicYear);
     const stored = localStorage.getItem(key);
     if (stored) {
       const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+      if (Array.isArray(parsed)) {
+        if (parsed.length > 0 || !isPrimarySemester1(academicYear)) return parsed;
       }
     }
-    // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً
+    if (!isPrimarySemester1(academicYear)) return [];
+    // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً (الفصل الأول 2026-2027 فقط)
     saveDistanceLearningRecords(INITIAL_DISTANCE_LEARNING_RECORDS, academicYear);
     return INITIAL_DISTANCE_LEARNING_RECORDS;
   } catch (error) {
     console.error('Error loading distance learning records:', error);
-    return INITIAL_DISTANCE_LEARNING_RECORDS;
+    return isPrimarySemester1(academicYear) ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
   }
 }
 

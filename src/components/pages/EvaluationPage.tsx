@@ -1,5 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
+import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
+import { isPrimarySemester1 } from '@/lib/semesterContext';
+import EmptySemesterState from '@/components/EmptySemesterState';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import {
   db,
   MONTHS,
@@ -944,6 +949,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
       return;
     }
     if (!teacherId) { alert('يرجى اختيار المعلم'); return; }
+    if (evalDate && !guardSchoolWorkdayOrAlert(evalDate, 'تاريخ الرصد')) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -1252,6 +1258,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
         }
       }
 
+      await stampLetterheadOnJsPdf(pdf, 'landscape', 'A3');
       pdf.save(`${defaultFileName.replace(/[/\\?%*:|"<>]/g, '-').trim()}.pdf`);
     } catch (err) {
       console.error('Error exporting PDF in EvaluationPage:', err);
@@ -1516,25 +1523,29 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
           ══════════════════════════════════════════════════════════════ */}
           {mainTab === 'platform_report' && (
             <div className="platform-report-container">
-              <PlatformReportTab
-                teachers={teachers}
-                departments={departments}
-                selectedMonth={month}
-                onMonthChange={(m) => setMonth(m)}
-                onSelectTeacherForEval={(tid) => {
-                  setTeacherId(tid);
-                  setMonth(month || 'سبتمبر');
-                  setYear('2026-2027');
-                  setMainTab('form');
-                }}
-                onSyncEvals={handleSyncActiveMonthEvals}
-                isSyncing={isSyncingEvals}
-                syncSuccessMsg={syncSuccessMsg}
-                onExportExcel={handleExportActiveReportToExcel}
-                onNavigateToTakreem={() => onNavigateToPage?.('takreem')}
-                onNavigateToPage={onNavigateToPage}
-                canManageEvaluations={canManageEvaluations}
-              />
+              {isPrimarySemester1() ? (
+                <PlatformReportTab
+                  teachers={teachers}
+                  departments={departments}
+                  selectedMonth={month}
+                  onMonthChange={(m) => setMonth(m)}
+                  onSelectTeacherForEval={(tid) => {
+                    setTeacherId(tid);
+                    setMonth(month || 'سبتمبر');
+                    setYear('2026-2027');
+                    setMainTab('form');
+                  }}
+                  onSyncEvals={handleSyncActiveMonthEvals}
+                  isSyncing={isSyncingEvals}
+                  syncSuccessMsg={syncSuccessMsg}
+                  onExportExcel={handleExportActiveReportToExcel}
+                  onNavigateToTakreem={() => onNavigateToPage?.('takreem')}
+                  onNavigateToPage={onNavigateToPage}
+                  canManageEvaluations={canManageEvaluations}
+                />
+              ) : (
+                <EmptySemesterState pageTitle="تقرير نشاط نظام قطر للتعليم" />
+              )}
             </div>
           )}
 
@@ -1604,8 +1615,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>تاريخ الرصد</label>
-                    <input
-                      type="date"
+                    <SchoolDateInput
                       value={evalDate}
                       onChange={e => setEvalDate(e.target.value)}
                       style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}

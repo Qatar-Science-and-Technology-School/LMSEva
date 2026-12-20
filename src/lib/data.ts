@@ -3,6 +3,9 @@ import { PD_WORKSHOPS, PD_INDIVIDUAL_RECORDS, sortWorkshopsNewestFirst, sortIndi
 import { generateSeptember2026Evaluations } from './lmsReportSeptember2026';
 import { generateOctober2026Evaluations } from './lmsReportOctober2026';
 import { generateNovember2026Evaluations } from './lmsReportNovember2026';
+import { isPrimarySemester1 } from './semesterContext';
+export * from './schoolCalendar';
+export * from './semesterContext';
 export * from './lmsReportSeptember2026';
 export * from './lmsReportOctober2026';
 export * from './lmsReportNovember2026';
@@ -230,7 +233,7 @@ export interface Achievement {
 }
 
 export const MONTHS = ['سبتمبر','أكتوبر','نوفمبر','يناير','فبراير','مارس','أبريل','مايو'];
-export const ACADEMIC_YEARS = ['2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027'];
+export const ACADEMIC_YEARS = ['2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027', '2027-2028'];
 
 export const ACHIEVEMENT_NAMES = [
   'مسابقة البحث العلمي والابتكار',
@@ -3192,6 +3195,9 @@ export const db = {
     };
   },
   getEvaluations: async (): Promise<Evaluation[]> => {
+    if (!isPrimarySemester1()) {
+      return getCollection<Evaluation>(COLLECTIONS.evaluations);
+    }
     const list = await seedIfEmpty<Evaluation>(COLLECTIONS.evaluations, initialEvaluations);
     const rawTeachers = await getCollection<Teacher>(COLLECTIONS.teachers);
     const { idRemap } = deduplicateTeachersList(rawTeachers);
@@ -3294,6 +3300,9 @@ export const db = {
     return deleteDocument(COLLECTIONS.modelLessonSchedules, id);
   },
   getDailyTasks: async (): Promise<DailyTask[]> => {
+    if (!isPrimarySemester1()) {
+      return getCollection<DailyTask>(COLLECTIONS.dailyTasks);
+    }
     const stored = await seedIfEmpty<DailyTask>(COLLECTIONS.dailyTasks, initialDailyTasks);
     const deletedIds = getDeletedIds(COLLECTIONS.dailyTasks);
     const existingTitles = new Set(stored.map(t => `${t.title}-${t.month}-${t.academicYear}`));
@@ -3340,6 +3349,9 @@ export const db = {
     await saveCollection(COLLECTIONS.monthlyNotes, n);
   },
   getAchievements: async (): Promise<Achievement[]> => {
+    if (!isPrimarySemester1()) {
+      return getCollection<Achievement>(COLLECTIONS.achievements);
+    }
     const stored = await seedIfEmpty<Achievement>(COLLECTIONS.achievements, []);
     const existingIds = new Set(stored.map(a => `${a.serialNumber}-${a.academicYear}`));
     
@@ -3373,12 +3385,19 @@ export const db = {
     await saveCollection(COLLECTIONS.achievements, a);
   },
   getFollowUpForms: async (): Promise<CoordinatorFollowUpForm[]> => {
+    if (!isPrimarySemester1()) {
+      return getCollection<CoordinatorFollowUpForm>(COLLECTIONS.followUpForms);
+    }
     return seedIfEmpty<CoordinatorFollowUpForm>(COLLECTIONS.followUpForms, initialFollowUpForms);
   },
   saveFollowUpForms: async (f: CoordinatorFollowUpForm[]): Promise<void> => {
     await saveCollection(COLLECTIONS.followUpForms, f);
   },
   getWorkshops: async (): Promise<any[]> => {
+    if (!isPrimarySemester1()) {
+      const scoped = await getCollection(COLLECTIONS.workshops) as any[];
+      return sortWorkshopsNewestFirst(scoped);
+    }
     const existing = await getCollection(COLLECTIONS.workshops) as any[];
     const deletedIds = getDeletedIds(COLLECTIONS.workshops);
     const existingIds = new Set(existing.map((w: any) => w.id));
@@ -3431,6 +3450,10 @@ export const db = {
     return deleteDocument(COLLECTIONS.workshops, id);
   },
   getIndividualPDRecords: async (): Promise<any[]> => {
+    if (!isPrimarySemester1()) {
+      const scoped = (await getCollection(COLLECTIONS.individualPDRecords) as any[]).filter((r: any) => !isExcludedTeacher(r));
+      return sortIndividualRecordsNewestFirst(scoped);
+    }
     const existing = (await getCollection(COLLECTIONS.individualPDRecords) as any[]).filter((r: any) => !isExcludedTeacher(r));
     const deletedIds = getDeletedIds(COLLECTIONS.individualPDRecords);
     const allSeeds = [...SEED_INDIVIDUAL_2627_RECORDS, ...(typeof PD_INDIVIDUAL_RECORDS !== 'undefined' ? PD_INDIVIDUAL_RECORDS : [])].filter((r: any) => !isExcludedTeacher(r));
@@ -3493,6 +3516,9 @@ export const db = {
     return deleteDocument(COLLECTIONS.individualPDRecords, id);
   },
   getMeeeRecords: async (): Promise<any[]> => {
+    if (!isPrimarySemester1()) {
+      return (await getCollection(COLLECTIONS.meeeRecords) as any[]).filter((r: any) => !isExcludedTeacher(r));
+    }
     const existing = (await getCollection(COLLECTIONS.meeeRecords) as any[]).filter((r: any) => !isExcludedTeacher(r));
     const deletedIds = getDeletedIds(COLLECTIONS.meeeRecords);
     const non2627 = existing.filter((r: any) => r.academicYear !== '2026-2027');
@@ -3546,6 +3572,9 @@ export const db = {
     return deleteDocument(COLLECTIONS.meeeRecords, id);
   },
   getElearningSms: async (): Promise<ElearningSms[]> => {
+    if (!isPrimarySemester1()) {
+      return getCollection<ElearningSms>(COLLECTIONS.elearningSms);
+    }
     const stored = await seedIfEmpty<ElearningSms>(COLLECTIONS.elearningSms, initialElearningSms);
     const deletedIds = getDeletedIds(COLLECTIONS.elearningSms);
     const existingIds = new Set(stored.map(s => s.id));

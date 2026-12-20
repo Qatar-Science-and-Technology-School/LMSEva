@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
 import {
   Printer,
   Download,
@@ -123,6 +124,7 @@ export function MonthlyWorkshopsReport({
         pdf.addImage(imgData, 'PNG', 8, position, imgWidth, imgHeight, undefined, 'FAST');
         heightLeft -= pageHeight;
       }
+      await stampLetterheadOnJsPdf(pdf, 'landscape', 'A4');
       pdf.save(`تقرير_ورش_التطوير_الجماعية_${selectedMonth}_${selectedYear}.pdf`);
     } catch (err) {
       console.error('Error generating PDF:', err);
@@ -624,6 +626,7 @@ export function MonthlyIndividualReport({
         pdf.addImage(imgData, 'PNG', 8, position, imgWidth, imgHeight, undefined, 'FAST');
         heightLeft -= pageHeight;
       }
+      await stampLetterheadOnJsPdf(pdf, 'landscape', 'A4');
       pdf.save(`تقرير_التطوير_الفردي_${selectedMonth}_${selectedYear}.pdf`);
     } catch (err) {
       console.error('Error generating PDF:', err);

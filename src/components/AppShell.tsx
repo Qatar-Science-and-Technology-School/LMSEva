@@ -2,10 +2,21 @@
 import { useState, useEffect } from 'react';
 import { SCHOOL_NAME, ACADEMIC_YEARS, isSuperAdmin, isTeacherUser } from '@/lib/data';
 import type { User } from '@/lib/data';
-import { COLLECTIONS } from '@/lib/firestoreDb';
+import { COLLECTIONS, invalidateCache } from '@/lib/firestoreDb';
+import {
+  getActiveAcademicYear,
+  getActiveSemester,
+  setActiveAcademicScope,
+  isPrimarySemester1,
+  PRIMARY_DATA_YEAR,
+  type SemesterId,
+} from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import { backgroundSyncSemesterReports } from '@/lib/semesterReportSync';
 import { backgroundSyncOperationalPlan } from '@/lib/operationalPlanData';
 import { setGlobalPrintOrientation } from '@/lib/letterhead';
+import SchoolCalendarPage from './pages/SchoolCalendarPage';
+import EmptySemesterState from './EmptySemesterState';
 import Dashboard from './pages/Dashboard';
 import TeachersPage from './pages/TeachersPage';
 import EvaluationPage from './pages/EvaluationPage';
@@ -25,7 +36,7 @@ import DistanceLearningPage from './pages/DistanceLearningPage';
 import SemesterReportPage from './pages/SemesterReportPage';
 import type { TeacherProfileTab } from './pages/TeacherProfilePage';
 
-type Page = 'dashboard'|'operational_plan'|'teachers'|'evaluation'|'class_analysis'|'model_lessons'|'events_meetings'|'distance_learning'|'profile'|'analytics'|'reports'|'semester_report'|'settings'|'takreem'|'achievements'|'professional_development'|'elearning_sms';
+type Page = 'dashboard'|'operational_plan'|'teachers'|'evaluation'|'class_analysis'|'model_lessons'|'events_meetings'|'distance_learning'|'profile'|'analytics'|'reports'|'semester_report'|'school_calendar'|'settings'|'takreem'|'achievements'|'professional_development'|'elearning_sms';
 
 interface Props { user: User; onLogout: () => void; }
 
@@ -35,7 +46,21 @@ export default function AppShell({ user, onLogout }: Props) {
   const [teacherPortalTab, setTeacherPortalTab] = useState<TeacherProfileTab>('overview');
   const [selectedTeacherId, setSelectedTeacherId] = useState<string|null>(user.teacherId || null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [selectedYear, setSelectedYear] = useState<string>(ACADEMIC_YEARS[ACADEMIC_YEARS.length - 1]);
+  const [selectedYear, setSelectedYear] = useState<string>(() => getActiveAcademicYear() || PRIMARY_DATA_YEAR);
+  const [selectedSemester, setSelectedSemester] = useState<SemesterId>(() => getActiveSemester());
+
+  const handleChangeAcademicScope = (nextYear: string, nextSem: SemesterId) => {
+    setSelectedYear(nextYear);
+    setSelectedSemester(nextSem);
+    invalidateCache();
+    setActiveAcademicScope(nextYear, nextSem);
+  };
+
+  useEffect(() => {
+    // Keep global scope synced on mount without overriding saved selection
+    setActiveAcademicScope(selectedYear, selectedSemester);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [teacherLang, setTeacherLang] = useState<'ar' | 'en'>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('qstss_teacher_lang') === 'en' ? 'en' : 'ar';
@@ -70,6 +95,8 @@ export default function AppShell({ user, onLogout }: Props) {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const handleSystemDataChange = (evt?: Event) => {
+      // Only auto-sync operational plan / semester report inside primary S1 scope unless data exists
+      if (!isPrimarySemester1(selectedYear, selectedSemester)) return;
       const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
       const col = customEvt?.detail?.collection;
       // Skip self-updates from derived summary collections to prevent sync loops
@@ -130,6 +157,10 @@ export default function AppShell({ user, onLogout }: Props) {
           ? '/letterhead-landscape.png'
           : '/letterhead-portrait.png';
     }
+    const topBand = document.getElementById('global-lh-band-top') as HTMLImageElement | null;
+    const botBand = document.getElementById('global-lh-band-bottom') as HTMLImageElement | null;
+    if (topBand) topBand.src = defaultPrintOrientation === 'landscape' ? '/lh-landscape-top.png' : '/lh-portrait-top.png';
+    if (botBand) botBand.src = defaultPrintOrientation === 'landscape' ? '/lh-landscape-bottom.png' : '/lh-portrait-bottom.png';
   }, [defaultPrintOrientation, defaultPrintPaper]);
 
   useEffect(() => {
@@ -154,6 +185,10 @@ export default function AppShell({ user, onLogout }: Props) {
       if (img) {
         img.src = orient === 'landscape' ? '/letterhead-landscape.png' : '/letterhead-portrait.png';
       }
+      const topBand = document.getElementById('global-lh-band-top') as HTMLImageElement | null;
+      const botBand = document.getElementById('global-lh-band-bottom') as HTMLImageElement | null;
+      if (topBand) topBand.src = orient === 'landscape' ? '/lh-landscape-top.png' : '/lh-portrait-top.png';
+      if (botBand) botBand.src = orient === 'landscape' ? '/lh-landscape-bottom.png' : '/lh-portrait-bottom.png';
     };
     window.addEventListener('beforeprint', syncOrientationBeforePrint);
     return () => window.removeEventListener('beforeprint', syncOrientationBeforePrint);
@@ -175,6 +210,7 @@ export default function AppShell({ user, onLogout }: Props) {
     { id:'analytics',  label:'التحليلات',       icon:'📈', show:!isTeacher },
     { id:'reports',    label:'التقارير',        icon:'📋', show:!isTeacher },
     { id:'semester_report', label:'التقرير الفصلي', icon:'📑', show:!isTeacher },
+    { id:'school_calendar', label:'التقويم المدرسي الرسمي', icon:'📆', show:!isTeacher },
     { id:'settings',   label:'الإعدادات',       icon:'⚙️', show:isAdmin && !isTeacher },
   ];
 
@@ -378,6 +414,45 @@ export default function AppShell({ user, onLogout }: Props) {
                 </button>
               </div>
             )}
+            {/* Global Semester Switcher (S1 vs S2 Strict Isolation) */}
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '2px',
+                background: '#F1F5F9',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '2px',
+              }}
+              title="فصل كامل لبيانات وتقارير الفصل الأول (1 سبتمبر – 18 ديسمبر) عن الفصل الثاني (1 يناير – 27 يونيو)"
+            >
+              {(['s1', 's2'] as SemesterId[]).map(sem => {
+                const active = selectedSemester === sem;
+                return (
+                  <button
+                    key={sem}
+                    type="button"
+                    onClick={() => handleChangeAcademicScope(selectedYear, sem)}
+                    style={{
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '0.28rem 0.65rem',
+                      fontSize: '0.73rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      background: active ? (sem === 's1' ? '#0F2044' : '#8A1538') : 'transparent',
+                      color: active ? '#fff' : '#475569',
+                      transition: 'all 0.15s',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={SEMESTER_META[sem].rangeLabel}
+                  >
+                    {SEMESTER_META[sem].shortLabel}
+                  </button>
+                );
+              })}
+            </div>
             <div style={{
               display:'flex', alignItems:'center', gap:'0.5rem',
               background:'linear-gradient(135deg, #0F2044 0%, #1a3a6b 100%)',
@@ -389,7 +464,7 @@ export default function AppShell({ user, onLogout }: Props) {
               </span>
               <select
                 value={selectedYear}
-                onChange={e => setSelectedYear(e.target.value)}
+                onChange={e => handleChangeAcademicScope(e.target.value, selectedSemester)}
                 style={{
                   background:'rgba(0,180,216,0.15)',
                   color:'#00B4D8',
@@ -419,15 +494,61 @@ export default function AppShell({ user, onLogout }: Props) {
           </div>
         </header>
 
-        {/* Page content wrapped in transparent screen / repeating-margin print letterhead table */}
+        {/* Page content wrapped in repeating foreground official letterhead bands (ALL top & bottom logos) */}
         <main style={{ flex:1, overflow:'auto' }}>
           <table className="global-print-lh-table" role="presentation">
             <thead>
-              <tr><td className="global-lh-top" /></tr>
+              <tr>
+                <td className="global-lh-top">
+                  <img
+                    id="global-lh-band-top"
+                    className="global-lh-band-top"
+                    src={defaultPrintOrientation === 'landscape' ? '/lh-landscape-top.png' : '/lh-portrait-top.png'}
+                    alt="ترويسة المدرسة والوزارة"
+                  />
+                </td>
+              </tr>
             </thead>
             <tbody>
               <tr>
-                <td className="global-lh-content">
+                <td className="global-lh-content" key={`${selectedYear}-${selectedSemester}`}>
+                  {!isTeacher && !isPrimarySemester1(selectedYear, selectedSemester) && (
+                    <div
+                      className="no-print"
+                      style={{
+                        background: 'linear-gradient(90deg, #8A1538 0%, #0F2044 100%)',
+                        color: '#fff',
+                        padding: '0.5rem 1.25rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <span>
+                        📂 النطاق النشط: <strong>{selectedYear} — {SEMESTER_META[selectedSemester].label}</strong> ({SEMESTER_META[selectedSemester].rangeLabel}) · بيانات مستقلة تماماً عن الفصل الدراسي الأول (تظهر المعلومات الأساسية للمدرسة والكادر فقط حتى إضافة سجلات جديدة).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                        style={{
+                          background: '#fff',
+                          color: '#0F2044',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '0.2rem 0.65rem',
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        العودة للفصل الأول (2026-2027)
+                      </button>
+                    </div>
+                  )}
                   {isTeacher ? (
                     <TeacherProfilePage
                       teacherId={user.teacherId || selectedTeacherId || ''}
@@ -446,15 +567,71 @@ export default function AppShell({ user, onLogout }: Props) {
                       {page === 'operational_plan' && <OperationalPlanPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} />}
                       {page === 'teachers'   && <TeachersPage currentUser={user} onViewTeacher={goProfile} selectedYear={selectedYear} />}
                       {page === 'evaluation' && <EvaluationPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
-                      {page === 'class_analysis' && <ClassSubjectAnalysisPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
+                      {page === 'class_analysis' && (
+                        isPrimarySemester1(selectedYear, selectedSemester) ? (
+                          <ClassSubjectAnalysisPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />
+                        ) : (
+                          <EmptySemesterState
+                            pageTitle="تحليل الشعب والمواد الدراسية"
+                            academicYear={selectedYear}
+                            semester={selectedSemester}
+                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                          />
+                        )
+                      )}
                       {page === 'model_lessons' && <ModelLessonsEvaluationPage currentUser={user} selectedYear={selectedYear} />}
                       {page === 'events_meetings' && <EventsMeetingsPage currentUser={user} selectedYear={selectedYear} />}
                       {page === 'distance_learning' && <DistanceLearningPage currentUser={user} selectedYear={selectedYear} />}
                       {page === 'profile'    && selectedTeacherId && <TeacherProfilePage teacherId={selectedTeacherId} currentUser={user} onBack={() => setPage('teachers')} selectedYear={selectedYear} langProp={teacherLang} onLangChange={handleToggleTeacherLang} />}
-                      {page === 'takreem'    && <TakreemPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
-                      {page === 'analytics'  && <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
-                      {page === 'reports'    && <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />}
-                      {page === 'semester_report' && <SemesterReportPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'takreem'    && (
+                        isPrimarySemester1(selectedYear, selectedSemester) ? (
+                          <TakreemPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />
+                        ) : (
+                          <EmptySemesterState
+                            pageTitle="تكريم المعلمين ولوحة الشرف"
+                            academicYear={selectedYear}
+                            semester={selectedSemester}
+                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                          />
+                        )
+                      )}
+                      {page === 'analytics'  && (
+                        isPrimarySemester1(selectedYear, selectedSemester) ? (
+                          <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />
+                        ) : (
+                          <EmptySemesterState
+                            pageTitle="التحليلات المتقدمة"
+                            academicYear={selectedYear}
+                            semester={selectedSemester}
+                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                          />
+                        )
+                      )}
+                      {page === 'reports'    && (
+                        isPrimarySemester1(selectedYear, selectedSemester) ? (
+                          <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />
+                        ) : (
+                          <EmptySemesterState
+                            pageTitle="مركز التقارير الرسمية"
+                            academicYear={selectedYear}
+                            semester={selectedSemester}
+                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                          />
+                        )
+                      )}
+                      {page === 'semester_report' && (
+                        isPrimarySemester1(selectedYear, selectedSemester) ? (
+                          <SemesterReportPage currentUser={user} selectedYear={selectedYear} />
+                        ) : (
+                          <EmptySemesterState
+                            pageTitle="التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية"
+                            academicYear={selectedYear}
+                            semester={selectedSemester}
+                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
+                          />
+                        )
+                      )}
+                      {page === 'school_calendar' && <SchoolCalendarPage selectedYear={selectedYear} />}
                       {page === 'achievements' && <AchievementsPage currentUser={user} onNavigate={setPage} selectedYear={selectedYear} />}
                       {page === 'professional_development' && <ProfessionalDevelopmentPage currentUser={user} selectedYear={selectedYear} onViewTeacher={goProfile} />}
                       {page === 'elearning_sms' && <ElearningSmsPage currentUser={user} selectedYear={selectedYear} />}
@@ -465,7 +642,16 @@ export default function AppShell({ user, onLogout }: Props) {
               </tr>
             </tbody>
             <tfoot>
-              <tr><td className="global-lh-bottom" /></tr>
+              <tr>
+                <td className="global-lh-bottom">
+                  <img
+                    id="global-lh-band-bottom"
+                    className="global-lh-band-bottom"
+                    src={defaultPrintOrientation === 'landscape' ? '/lh-landscape-bottom.png' : '/lh-portrait-bottom.png'}
+                    alt="شعارات الاعتماد والشركاء والرؤية والرسالة"
+                  />
+                </td>
+              </tr>
             </tfoot>
           </table>
         </main>

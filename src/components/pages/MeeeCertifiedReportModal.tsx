@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { stampLetterheadOnJsPdf, getJsPdfSafeContentBox } from '@/lib/letterhead';
 import { 
   Award, FileText, Download, Printer, X, BadgeCheck, 
   Users, Target, TrendingUp, Calendar, Filter, CheckCircle2,
@@ -296,11 +297,12 @@ export default function MeeeCertifiedReportModal({
         });
       };
 
+      const box = getJsPdfSafeContentBox(isPort ? 'portrait' : 'landscape', 'A4');
       if (activeReportTab === 'single') {
         const canvasSingle = await renderSheet('miee-report-sheet-single');
         if (canvasSingle) {
           const imgData = canvasSingle.toDataURL('image/png', 1.0);
-          pdf.addImage(imgData, 'PNG', margin, margin, availableWidth, availableHeight, undefined, 'FAST');
+          pdf.addImage(imgData, 'PNG', box.xMm, box.yMm, box.widthMm, box.heightMm, undefined, 'FAST');
         }
       } else {
         const renderPage1 = activeReportTab === 'full' || activeReportTab === 'page1';
@@ -310,7 +312,7 @@ export default function MeeeCertifiedReportModal({
           const canvas1 = await renderSheet('miee-report-sheet-page-1');
           if (canvas1) {
             const imgData1 = canvas1.toDataURL('image/png', 1.0);
-            pdf.addImage(imgData1, 'PNG', margin, margin, availableWidth, availableHeight, undefined, 'FAST');
+            pdf.addImage(imgData1, 'PNG', box.xMm, box.yMm, box.widthMm, box.heightMm, undefined, 'FAST');
           }
         }
 
@@ -322,11 +324,12 @@ export default function MeeeCertifiedReportModal({
           const canvas2 = await renderSheet('miee-report-sheet-page-2');
           if (canvas2) {
             const imgData2 = canvas2.toDataURL('image/png', 1.0);
-            pdf.addImage(imgData2, 'PNG', margin, margin, availableWidth, availableHeight, undefined, 'FAST');
+            pdf.addImage(imgData2, 'PNG', box.xMm, box.yMm, box.widthMm, box.heightMm, undefined, 'FAST');
           }
         }
       }
 
+      await stampLetterheadOnJsPdf(pdf, isPort ? 'portrait' : 'landscape', 'A4');
       pdf.save(`تقرير_معلمي_مايكروسوفت_المبدعين_الخبراء_MIEE_${selectedYear || '2026-2027'}.pdf`);
     } catch (err) {
       console.error('Failed to generate PDF via html2canvas:', err);

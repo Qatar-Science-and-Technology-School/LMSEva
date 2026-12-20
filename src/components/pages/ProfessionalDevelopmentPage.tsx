@@ -1,6 +1,9 @@
 'use client';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
+import { stampLetterheadOnJsPdf, getJsPdfSafeContentBox } from '@/lib/letterhead';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import { 
   GraduationCap, ClipboardList, Search, Filter, Plus, 
   Download, Printer, Edit2, Trash2, ExternalLink, 
@@ -1731,6 +1734,7 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
         
         <form onSubmit={e => { 
           e.preventDefault(); 
+          if (fd.date && !guardSchoolWorkdayOrAlert(fd.date, 'تاريخ تنفيذ الورشة التدريبية')) return;
           const finalVenue = fd.venue || fd.location || 'مدرسة قطر للعلوم والتكنولوجيا';
           const savedData: Workshop = {
             ...(workshop || {}),
@@ -1940,7 +1944,7 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
             
             <div>
               <FormLabel>تاريخ التنفيذ</FormLabel>
-              <input type="date" value={fd.date || ''} onChange={e => handleDateChange(e.target.value)} className="form-input" />
+              <SchoolDateInput value={fd.date || ''} onChange={e => handleDateChange(e.target.value)} className="form-input" />
             </div>
 
             <div>
@@ -2190,7 +2194,7 @@ function IndividualPDForm({ record, defaultYear = '2026-2027', teachers = [], de
           <button onClick={onClose} style={{ background: '#FEE2E2', color: '#EF4444', border: 'none', borderRadius: '12px', padding: '0.5rem', cursor: 'pointer' }}><X size={24} /></button>
         </div>
         
-        <form onSubmit={e => { e.preventDefault(); onSave(fd as IndividualPDRecord); }} style={{ padding: '2rem 2.5rem', overflowY: 'auto' }}>
+        <form onSubmit={e => { e.preventDefault(); if (fd.trainingDate && !guardSchoolWorkdayOrAlert(fd.trainingDate, 'تاريخ التدريب الفردي')) return; onSave(fd as IndividualPDRecord); }} style={{ padding: '2rem 2.5rem', overflowY: 'auto' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.25rem' }}>
             {/* Quick Department Filter to narrow down Teacher dropdown */}
             <div>
@@ -2311,7 +2315,7 @@ function IndividualPDForm({ record, defaultYear = '2026-2027', teachers = [], de
               </select>
             </div>
 
-            <div><FormLabel>التاريخ</FormLabel><input type="date" value={fd.trainingDate} onChange={e => handleDateChange(e.target.value)} className="form-input" /></div>
+            <div><FormLabel>التاريخ</FormLabel><SchoolDateInput value={fd.trainingDate} onChange={e => handleDateChange(e.target.value)} className="form-input" /></div>
 
             <div>
               <FormLabel>الشهر</FormLabel>
@@ -3132,7 +3136,7 @@ function MeeeForm({ record, onSave, onClose }: { record: MeeeRecord | null; onSa
           <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '12px', padding: '0.5rem', cursor: 'pointer' }}><X size={24} /></button>
         </div>
         
-        <form onSubmit={e => { e.preventDefault(); onSave({ ...fd, updatedAt: new Date().toISOString() } as MeeeRecord); }} style={{ padding: '2rem 2.5rem', overflowY: 'auto' }}>
+        <form onSubmit={e => { e.preventDefault(); if (fd.applicationDate && !guardSchoolWorkdayOrAlert(fd.applicationDate, 'تاريخ التقديم (MEEE)')) return; if (fd.certificationDate && !guardSchoolWorkdayOrAlert(fd.certificationDate, 'تاريخ الحصول على الشهادة (MEEE)')) return; onSave({ ...fd, updatedAt: new Date().toISOString() } as MeeeRecord); }} style={{ padding: '2rem 2.5rem', overflowY: 'auto' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.25rem' }}>
             {/* Toggle: select from list OR enter manually */}
             <div style={{ gridColumn: 'span 2', display: 'flex', gap: '0.75rem', marginBottom: '0.5rem' }}>
@@ -3227,13 +3231,13 @@ function MeeeForm({ record, onSave, onClose }: { record: MeeeRecord | null; onSa
 
             <div>
               <FormLabel>{'\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062a\u0642\u062f\u064a\u0645'}</FormLabel>
-              <input type="date" value={fd.applicationDate} onChange={e => setFd({...fd, applicationDate: e.target.value})} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+              <SchoolDateInput value={fd.applicationDate} onChange={e => setFd({...fd, applicationDate: e.target.value})} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
             </div>
 
             {fd.status === '\u062d\u0635\u0644 \u0639\u0644\u0649 \u0627\u0644\u0634\u0647\u0627\u062f\u0629' && (
               <div>
                 <FormLabel>{'\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062d\u0635\u0648\u0644 \u0639\u0644\u0649 \u0627\u0644\u0634\u0647\u0627\u062f\u0629'}</FormLabel>
-                <input type="date" value={fd.certificationDate} onChange={e => setFd({...fd, certificationDate: e.target.value})} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                <SchoolDateInput value={fd.certificationDate} onChange={e => setFd({...fd, certificationDate: e.target.value})} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
               </div>
             )}
 
@@ -3364,22 +3368,25 @@ function ComprehensivePDReport({ workshops, individualRecords, meeeRecords, teac
         format: 'a4',
         compress: true
       });
-      const imgWidth = 194;
-      const pageHeight = 297;
+      const box = getJsPdfSafeContentBox('portrait', 'A4');
+      const imgWidth = box.widthMm;
+      const sliceHeightMm = box.heightMm;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
       let heightLeft = imgHeight;
-      let position = 8;
+      let pageIdx = 0;
 
       const imgData = canvas.toDataURL('image/png');
-      pdf.addImage(imgData, 'PNG', 8, position, imgWidth, imgHeight, undefined, 'FAST');
-      heightLeft -= (pageHeight - 16);
+      pdf.addImage(imgData, 'PNG', box.xMm, box.yMm, imgWidth, imgHeight, undefined, 'FAST');
+      heightLeft -= sliceHeightMm;
 
       while (heightLeft > 0) {
-        position = heightLeft - imgHeight + 8;
+        pageIdx += 1;
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 8, position, imgWidth, imgHeight, undefined, 'FAST');
-        heightLeft -= (pageHeight - 16);
+        const yPos = box.yMm - pageIdx * sliceHeightMm;
+        pdf.addImage(imgData, 'PNG', box.xMm, yPos, imgWidth, imgHeight, undefined, 'FAST');
+        heightLeft -= sliceHeightMm;
       }
+      await stampLetterheadOnJsPdf(pdf, 'portrait', 'A4');
       pdf.save(`التقرير_الشامل_السنوي_للتطوير_المهني_${filterYear}.pdf`);
     } catch (err) {
       console.error('Error exporting PDF:', err);

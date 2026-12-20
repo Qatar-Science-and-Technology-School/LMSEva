@@ -654,14 +654,13 @@ tr:hover td { background: var(--gray-50); }
     display: block !important;
   }
 
-  /* Hide navigation and UI elements */
-  aside, 
-  header, 
-  footer, 
+  /* Hide outer navigation shell elements ONLY (never hide report footers inside main) */
+  aside,
+  .app-shell > .main-content-area > header,
   .no-print,
   .topbar,
-  .sidebar { 
-    display: none !important; 
+  .sidebar {
+    display: none !important;
   }
   .no-print * { 
     display: none !important; 
@@ -710,6 +709,7 @@ tr:hover td { background: var(--gray-50); }
     margin: 0 !important;
     padding: 0 !important;
     background: transparent !important;
+    table-layout: fixed !important;
   }
   table.global-print-lh-table > thead {
     display: table-header-group !important;
@@ -725,32 +725,66 @@ tr:hover td { background: var(--gray-50); }
     border: none !important;
     padding: 0 !important;
     background: transparent !important;
+    vertical-align: top !important;
     font-size: 0 !important;
     line-height: 0 !important;
   }
   table.global-print-lh-table > tfoot > tr > td.global-lh-bottom {
-    height: 28mm !important;
+    height: 30mm !important;
     border: none !important;
     padding: 0 !important;
     background: transparent !important;
+    vertical-align: bottom !important;
     font-size: 0 !important;
     line-height: 0 !important;
   }
+  .global-lh-band-top,
+  .global-lh-band-bottom {
+    display: block !important;
+    width: 100% !important;
+    object-fit: contain !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .global-lh-band-top {
+    height: 28.6mm !important;
+    object-position: top center !important;
+  }
+  .global-lh-band-bottom {
+    height: 28.2mm !important;
+    object-position: bottom center !important;
+  }
   html[data-print-orientation="landscape"] table.global-print-lh-table > thead > tr > td.global-lh-top {
-    height: 31.5mm !important;
+    height: 32mm !important;
   }
   html[data-print-orientation="landscape"] table.global-print-lh-table > tfoot > tr > td.global-lh-bottom {
     height: 22.5mm !important;
   }
+  html[data-print-orientation="landscape"] .global-lh-band-top {
+    height: 29.5mm !important;
+  }
+  html[data-print-orientation="landscape"] .global-lh-band-bottom {
+    height: 20.1mm !important;
+  }
   html[data-print-orientation="landscape"][data-print-paper="A3"] table.global-print-lh-table > thead > tr > td.global-lh-top {
-    height: 44mm !important;
+    height: 44.5mm !important;
   }
   html[data-print-orientation="landscape"][data-print-paper="A3"] table.global-print-lh-table > tfoot > tr > td.global-lh-bottom {
-    height: 32mm !important;
+    height: 31mm !important;
+  }
+  html[data-print-orientation="landscape"][data-print-paper="A3"] .global-lh-band-top {
+    height: 41.7mm !important;
+  }
+  html[data-print-orientation="landscape"][data-print-paper="A3"] .global-lh-band-bottom {
+    height: 28.4mm !important;
   }
   table.global-print-lh-table > tbody > tr > td.global-lh-content {
     border: none !important;
-    padding: 0 10mm !important;
+    padding: 0 9mm !important;
     background: transparent !important;
     vertical-align: top !important;
   }
@@ -946,7 +980,9 @@ tr:hover td { background: var(--gray-50); }
 
 /* On screen, global print letterhead table behaves transparently like a normal container */
 @media screen {
-  .global-print-letterhead-bg {
+  .global-print-letterhead-bg,
+  .global-lh-band-top,
+  .global-lh-band-bottom {
     display: none !important;
   }
   table.global-print-lh-table,

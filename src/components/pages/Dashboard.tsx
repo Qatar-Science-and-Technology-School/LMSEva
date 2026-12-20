@@ -1,6 +1,7 @@
 'use client';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { db, MONTHS, ACADEMIC_YEARS, getPerformanceLevel, getDeptName, getUserDeptIds, getUserDeptLabel, getMonthlyDepartmentHonorees, isExcludedTeacher, SCHOOL_NAME, SEMESTER1_2026_LMS_METRICS } from '@/lib/data';
+import { isPrimarySemester1 } from '@/lib/semesterContext';
 import type { User, Teacher, Evaluation, Department, ModelLessonEvaluation, Achievement, DailyTask, ElearningSms } from '@/lib/data';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { loadOperationalPlan, OperationalPlanState } from '@/lib/operationalPlanData';
@@ -436,15 +437,15 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
           { label: 'الكادر الأكاديمي النشط', value: `${activeTeachers.length} كادر`, sub: `${departments.length} أقسام أكاديمية وإدارية`, icon: '👨‍🏫', color: '#0F2044', borderTop: '#0F2044', page: 'teachers' },
           { label: 'الخطة الإجرائية الرقمية', value: `${opPlanMetrics.rate}% إنجاز`, sub: `${opPlanMetrics.done} إجراء منفذ من ${opPlanMetrics.total}`, icon: '🎯', color: '#10B981', borderTop: '#10B981', page: 'operational_plan' },
           { label: 'تقييمات نظام قطر للتعليم', value: `${avgScore}%`, sub: `إجمالي التقييمات: ${filtered.length}`, icon: '📝', color: '#0096C7', borderTop: '#0096C7', page: 'evaluation' },
-          { label: 'تحليل الشعب والمواد', value: `${SEMESTER1_2026_LMS_METRICS.totalSections} شعبة / ${SEMESTER1_2026_LMS_METRICS.totalSubjects} مادة`, sub: `نسبة الحل ${SEMESTER1_2026_LMS_METRICS.weightedSolveRate}% | ${SEMESTER1_2026_LMS_METRICS.totalSubmissions.toLocaleString('en-US')} تسليماً | تصحيح ${SEMESTER1_2026_LMS_METRICS.gradingRate}%`, icon: '🏫', color: '#0284C7', borderTop: '#0284C7', page: 'class_analysis' },
+          { label: 'تحليل الشعب والمواد', value: isPrimarySemester1(selYear) ? `${SEMESTER1_2026_LMS_METRICS.totalSections} شعبة / ${SEMESTER1_2026_LMS_METRICS.totalSubjects} مادة` : '0 شعبة / 0 مادة', sub: isPrimarySemester1(selYear) ? `نسبة الحل ${SEMESTER1_2026_LMS_METRICS.weightedSolveRate}% | ${SEMESTER1_2026_LMS_METRICS.totalSubmissions.toLocaleString('en-US')} تسليماً | تصحيح ${SEMESTER1_2026_LMS_METRICS.gradingRate}%` : 'لا توجد بيانات مسجلة لهذا الفصل بعد', icon: '🏫', color: '#0284C7', borderTop: '#0284C7', page: 'class_analysis' },
           { label: 'حصص التعليم الإلكتروني', value: `${filteredModelLessons.length} حصة`, sub: `متوسط التقييم: ${modelLessonAvg} / 10`, icon: '💻', color: '#4338CA', borderTop: '#4338CA', page: 'model_lessons' },
           { label: 'التطوير المهني و MEEE', value: `${yearWorkshops.length} ورشة`, sub: `${Math.round(yearWorkshops.reduce((s, w) => s + (parseFloat(w.hours) || 0), 0) * 10) / 10} ساعة | ${yearIndividualPD.length} فردي | ${yearMeeeCertified} MEEE`, icon: '🎓', color: '#7C3AED', borderTop: '#7C3AED', page: 'professional_development' },
-          { label: 'المتميزون والمكرمون', value: `${takreemHonorees.data.length} مكرمين`, sub: `لوحة شرف شهر ${takreemHonorees.month}`, icon: '🏆', color: '#D97706', borderTop: '#D97706', page: 'takreem' },
+          { label: 'المتميزون والمكرمون', value: isPrimarySemester1(selYear) ? `${takreemHonorees.data.length} مكرمين` : '0 مكرمين', sub: isPrimarySemester1(selYear) ? `لوحة شرف شهر ${takreemHonorees.month}` : 'لا توجد بيانات تكريم لهذا الفصل بعد', icon: '🏆', color: '#D97706', borderTop: '#D97706', page: 'takreem' },
           { label: 'الإنجازات والمسابقات', value: `${yearAchievements.length} إنجاز`, sub: `إجمالي السجل العام: ${achievements.length} إنجازاً`, icon: '🌟', color: '#059669', borderTop: '#059669', page: 'achievements' },
           { label: 'الفعاليات والاجتماعات', value: `${yearEvents.length} فعالية`, sub: 'اجتماعات وزيارات ومشاريع', icon: '📅', color: '#0D9488', borderTop: '#0D9488', page: 'events_meetings' },
           { label: 'التعلم عن بعد والبث', value: `${distanceRecords.length} سجل`, sub: 'متابعة الحضور والانضباط الرقمي', icon: '🌐', color: '#0891B2', borderTop: '#0891B2', page: 'distance_learning' },
           { label: 'رسائل E-Learning SMS', value: `${yearSms.length} حملة`, sub: `إجمالي السجل: ${elearningSms.length} رسالة`, icon: '📱', color: '#E11D48', borderTop: '#E11D48', page: 'elearning_sms' },
-          { label: 'مركز التقارير والتحليلات', value: '21 تقريراً رسمياً', sub: 'تقارير معتمدة جاهزة للطباعة', icon: '📋', color: '#1E3A8A', borderTop: '#1E3A8A', page: 'reports' },
+          { label: 'مركز التقارير والتحليلات', value: isPrimarySemester1(selYear) ? '21 تقريراً رسمياً' : '0 تقارير مسجلة', sub: isPrimarySemester1(selYear) ? 'تقارير معتمدة جاهزة للطباعة' : 'فارغ حتى إضافة بيانات الفصل', icon: '📋', color: '#1E3A8A', borderTop: '#1E3A8A', page: 'reports' },
         ].map((k, i) => (
           <div key={i} 
             onClick={() => k.page && onNavigate && onNavigate(k.page)}

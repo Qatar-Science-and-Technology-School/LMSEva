@@ -1,5 +1,7 @@
 'use client';
 import React, { useState, useMemo, useEffect } from 'react';
+import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
+import { SchoolDateInput } from '@/components/SchoolDateInput';
 import {
   Award,
   Sparkles,
@@ -223,6 +225,7 @@ export default function SelfDevelopmentTab({
       alert('يرجى إدخال اسم الشهادة/الدورة والجهة المانحة.');
       return;
     }
+    if (formData.issueDate && !guardSchoolWorkdayOrAlert(formData.issueDate, 'تاريخ الشهادة / الدورة')) return;
 
     // التحقق من عدم التكرار عند إضافة ورشة جديدة
     if (!editingRecord) {
@@ -1617,8 +1620,7 @@ export default function SelfDevelopmentTab({
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.4rem' }}>
                     تاريخ الإنجاز / الحصول عليها
                   </label>
-                  <input
-                    type="date"
+                  <SchoolDateInput
                     value={formData.issueDate || ''}
                     onChange={e => setFormData({ ...formData, issueDate: e.target.value })}
                     style={{
