@@ -1,5 +1,6 @@
 'use client';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { 
   MessageSquare, Send, Calendar, Download, Printer, Plus, Search, 
   Trash2, Edit3, Copy, Check, Filter, Smartphone, X, FileText, 
@@ -46,20 +47,21 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
   const isAdmin = canManageSms;
 
   // Load Messages
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const data = await db.getElearningSms();
-        setMessages(data || []);
-      } catch (err) {
-        console.error('Failed to load SMS records:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+  const loadMessages = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const data = await db.getElearningSms();
+      setMessages(data || []);
+    } catch (err) {
+      console.error('Failed to load SMS records:', err);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+  useEffect(() => {
+    loadMessages(false);
+  }, [loadMessages]);
+  useLiveDataSync(() => loadMessages(true), { collections: ['elearning_sms'], debounceMs: 400 });
 
   useEffect(() => {
     if (propYear) setYearFilter(propYear);
@@ -317,13 +319,13 @@ export default function ElearningSmsPage({ currentUser, selectedYear: propYear }
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 landscape !important;
-          margin: 6mm !important;
+          margin: 0 !important;
         }
         @media print {
           html, body {
             width: 297mm !important;
             height: 210mm !important;
-            background: #ffffff !important;
+            background: transparent !important;
             margin: 0 !important;
             padding: 0 !important;
           }

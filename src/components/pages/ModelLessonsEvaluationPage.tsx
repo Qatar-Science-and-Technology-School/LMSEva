@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { db, ACADEMIC_YEARS, getDeptName, generateId, SCHOOL_NAME, getUserDeptIds, isSuperAdmin } from '@/lib/data';
 import type { User, Teacher, Department, ModelLessonEvaluation, ModelLessonScheduleItem } from '@/lib/data';
 import { invalidateCache } from '@/lib/firestoreDb';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { RichBulletTextarea, FormattedReportPoints } from '@/components/RichBulletTextarea';
 import { syncOperationalPlan } from '@/lib/operationalPlanData';
 import * as XLSX from 'xlsx';
@@ -241,6 +242,9 @@ export default function ModelLessonsEvaluationPage({ currentUser, selectedYear: 
   useEffect(() => {
     reloadData();
   }, []);
+  useLiveDataSync(() => {
+    reloadData();
+  }, { collections: ['teachers', 'departments', 'model_lessons_evaluations', 'model_lesson_schedules'], debounceMs: 500 });
 
   useEffect(() => {
     if (propYear) {
@@ -1264,7 +1268,7 @@ ${SCHOOL_NAME}`
         @media print {
           @page {
             size: A4 landscape !important;
-            margin: 6mm 8mm !important;
+            margin: 0 !important;
           }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -1272,7 +1276,7 @@ ${SCHOOL_NAME}`
             box-sizing: border-box !important;
           }
           body {
-            background: #fff !important;
+            background: transparent !important;
             color: #0F2044 !important;
             font-size: 8pt !important;
             line-height: 1.2 !important;

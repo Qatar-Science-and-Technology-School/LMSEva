@@ -7,6 +7,7 @@ import { db, DailyTask, Achievement, ElearningSms } from './data';
 import { loadEventsMeetings, EventMeetingItem } from './eventsMeetingsData';
 import { loadSelfDevelopmentRecords, SelfDevelopmentRecord } from './selfDevelopmentData';
 import { getCollection, saveCollection, COLLECTIONS, isAuthorizedToSave } from './firestoreDb';
+import { injectOfficialLetterhead } from './letterhead';
 
 export type ExecutionStatus = 'تم التنفيذ' | 'لم يتم التنفيذ' | 'غير محدد';
 
@@ -734,6 +735,7 @@ export async function saveOperationalPlan(state: OperationalPlanState): Promise<
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(state));
+      window.dispatchEvent(new CustomEvent('qstss_operational_plan_updated', { detail: { academicYear: state.academicYear, timestamp: Date.now() } }));
     } catch (e) {
       console.error('Error saving operational plan to localStorage:', e);
     }
@@ -750,6 +752,29 @@ export async function saveOperationalPlan(state: OperationalPlanState): Promise<
     ]);
   } catch (err) {
     console.warn('Failed to sync operational plan to Firestore:', err);
+  }
+}
+
+let opPlanBgSyncing = false;
+/**
+ * Continuously synchronizes the Operational Plan in the background whenever
+ * ANY connected module (workshops, PD, MEEE, self-dev, events, tasks,
+ * achievements, model lessons, LMS evaluations, SMS) receives new entries.
+ */
+export async function backgroundSyncOperationalPlan(academicYear: string = '2026-2027'): Promise<void> {
+  if (typeof window === 'undefined' || !isAuthorizedToSave() || opPlanBgSyncing) return;
+  const year = academicYear && academicYear !== 'all' ? academicYear : '2026-2027';
+  opPlanBgSyncing = true;
+  try {
+    const current = await loadOperationalPlan(year);
+    const updated = await syncOperationalPlan(current, year, false);
+    if (updated.actions.length !== current.actions.length || updated.syncMessage !== current.syncMessage) {
+      await saveOperationalPlan(updated);
+    }
+  } catch (err) {
+    console.warn('[OperationalPlan Background Sync] Error:', err);
+  } finally {
+    opPlanBgSyncing = false;
   }
 }
 
@@ -1599,7 +1624,7 @@ export function printOfficialOperationalPlan(
   const printWindow = window.open('', '_blank', 'width=1600,height=1100');
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true }));
     printWindow.document.close();
     printWindow.focus();
   } else {

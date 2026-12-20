@@ -138,11 +138,11 @@ export function MonthlyWorkshopsReport({
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 landscape;
-          margin: 8mm;
+          margin: 0 !important;
         }
         @media print {
           body, html {
-            background: #ffffff !important;
+            background: transparent !important;
             margin: 0 !important;
             padding: 0 !important;
             -webkit-print-color-adjust: exact !important;
@@ -158,7 +158,7 @@ export function MonthlyWorkshopsReport({
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            background: #ffffff !important;
+            background: transparent !important;
           }
           table {
             page-break-inside: auto;
@@ -639,11 +639,11 @@ export function MonthlyIndividualReport({
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
           size: A4 landscape;
-          margin: 8mm;
+          margin: 0 !important;
         }
         @media print {
           body, html {
-            background: #ffffff !important;
+            background: transparent !important;
             margin: 0 !important;
             padding: 0 !important;
             -webkit-print-color-adjust: exact !important;
@@ -659,7 +659,7 @@ export function MonthlyIndividualReport({
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            background: #ffffff !important;
+            background: transparent !important;
           }
           table {
             page-break-inside: auto;

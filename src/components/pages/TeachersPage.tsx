@@ -1,5 +1,6 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { db, getDeptName, SUBJECT_TO_DEPT, getUserDeptIds, isSuperAdmin, deduplicateTeachersList, normalizeTeacherName, matchTeacherFromRecord } from '@/lib/data';
 import type { User, Teacher, Department, Evaluation } from '@/lib/data';
 import type { Workshop } from '@/lib/pdData';
@@ -50,6 +51,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
     }
   };
   useEffect(() => { reload(); }, []);
+  useLiveDataSync(() => { reload(); }, { collections: ['teachers', 'departments', 'evaluations', 'workshops'], debounceMs: 500 });
 
   const coordDepts = getUserDeptIds(currentUser);
 

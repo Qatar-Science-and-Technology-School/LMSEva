@@ -441,7 +441,7 @@ export default function MeeeCertifiedReportModal({
         <style dangerouslySetInnerHTML={{ __html: `
           @page {
             size: ${isPortrait ? 'A4 portrait' : 'A4 landscape'} !important;
-            margin: 6mm !important;
+            margin: 0 !important;
           }
           @media print {
             /* 1. COMPLETELY HIDE EVERYTHING IN THE BODY EXCEPT THIS MODAL PORTAL */
@@ -467,7 +467,7 @@ export default function MeeeCertifiedReportModal({
               min-height: 100% !important;
               margin: 0 !important;
               padding: 0 !important;
-              background: #ffffff !important;
+              background: transparent !important;
               overflow: visible !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
@@ -500,28 +500,35 @@ export default function MeeeCertifiedReportModal({
               padding: 0 !important;
             }
 
-            /* 3. Printable Report Sheets */
+            /* 3. Printable Report Sheets framed inside Official School Letterhead */
             .printable-report-sheet {
               position: relative !important;
               inset: auto !important;
-              width: 100% !important;
-              max-width: 100% !important;
-              min-height: ${isPortrait ? '287mm' : '198mm'} !important;
-              height: ${isPortrait ? '287mm' : '198mm'} !important;
+              width: ${isPortrait ? '210mm' : '297mm'} !important;
+              max-width: ${isPortrait ? '210mm' : '297mm'} !important;
+              min-height: ${isPortrait ? '297mm' : '210mm'} !important;
+              height: ${isPortrait ? '297mm' : '210mm'} !important;
               margin: 0 auto !important;
-              padding: 6mm 8mm !important;
+              padding: ${isPortrait ? '31mm 11mm 29mm 11mm' : '31mm 10mm 22mm 10mm'} !important;
               box-shadow: none !important;
-              border: 1.5px solid #CBD5E1 !important;
-              border-radius: 8px !important;
-              background: #ffffff !important;
+              border: none !important;
+              border-radius: 0 !important;
+              background-color: #ffffff !important;
+              background-image: url('${isPortrait ? '/letterhead-portrait.png' : '/letterhead-landscape.png'}') !important;
+              background-size: 100% 100% !important;
+              background-repeat: no-repeat !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
               box-sizing: border-box !important;
               display: flex !important;
               flex-direction: column !important;
-              justifyContent: space-between !important;
+              justify-content: space-between !important;
               page-break-inside: avoid !important;
               break-inside: avoid !important;
+            }
+            .printable-report-sheet img[src*="ministry-logo"],
+            .printable-report-sheet img[src*="school-logo"] {
+              display: none !important;
             }
 
             .sheet-page-1 {

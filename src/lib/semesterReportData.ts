@@ -25,11 +25,12 @@ export const SEMESTER_CONFIG: Record<SemesterKey, SemesterConfigItem> = {
     key: 's1',
     label: 'الفصل الدراسي الأول',
     shortLabel: 'الفصل الأول',
-    periodLabel: 'سبتمبر – نوفمبر',
+    periodLabel: 'سبتمبر – ديسمبر',
     months: [
       { key: 'september', label: 'سبتمبر' },
       { key: 'october', label: 'أكتوبر' },
       { key: 'november', label: 'نوفمبر' },
+      { key: 'december', label: 'ديسمبر' },
     ],
   },
   s2: {
@@ -78,6 +79,71 @@ export interface ReportWorkshopRow {
   isAutoSynced?: boolean;
 }
 
+export interface ChallengeItem {
+  id: string;
+  order: number;
+  challenge: string;
+  solution: string;
+  implemented: boolean;
+}
+
+export interface ImpactMeasurementRow {
+  id: string;
+  groupLabel: string;
+  prePercent: number;
+  postPercent: number;
+  deltaPoints: number;
+}
+
+export interface ModelLessonMonthRow {
+  month: string;
+  count: number;
+  teachers: string;
+}
+
+export interface ClassDojoStats {
+  asOfDate: string;
+  sectionsLabel: string;
+  trackedStudents: number;
+  positivePoints: number;
+  needsWorkPoints: number;
+  positiveRate: string;
+  observedSkills: string;
+}
+
+export interface QesSemesterMetrics {
+  activeSubjectsAndTeachers: string;
+  assignedAssessments: string;
+  submissions: string;
+  completionRate: string;
+  gradingRate: string;
+  leaderboardParticipation: string;
+}
+
+export interface ReportNarratives {
+  basicInfoDetails: string[];
+  selfDevDetails: string[];
+  newTeachersDetails: string[];
+  planExecutionNote: string;
+  teacherWorkshopsDetails: string[];
+  adminWorkshopsNote: string;
+  labLessonsNote: string;
+  teacherSupportingInitiatives: string[];
+  parentsIntroNote: string;
+  leadingPracticeCandidate: string;
+  challengesSummaryNote: string;
+  recognitionDetails: string[];
+}
+
+export interface ExecutiveSummaryData {
+  subtitle: string;
+  overviewParagraph: string;
+  classPointCertifiedCount: number;
+  meeeCertifiedCount: number;
+  modelLessonsCount: number;
+  highlights: string[];
+}
+
 export interface SemesterSyncSourceCounts {
   teachers: number;
   students: number;
@@ -106,25 +172,23 @@ export interface SemesterSyncMeta {
   syncedItemsUpdated: number;
 }
 
-export interface ChallengeItem {
-  id: string;
-  order: number;
-  challenge: string;
-  solution: string;
-  implemented: boolean;
-}
-
 export interface SemesterReportData {
   id: string;
+  schemaVersion?: number;
   title: string;
   semesterKey: SemesterKey;
   semester: string;
   academicYear: string;
   submittedDate: string;
+  submittedDateDisplay?: string;
+  targetEntity?: string;
   updatedAt?: string;
   syncMeta?: SemesterSyncMeta;
   excludedSourceKeys?: string[];
   syncedTextRefs?: Record<string, { bucket: 'teacherInitiatives' | 'studentInitiatives' | 'extraTasks'; text: string }>;
+
+  // Section 00: الملخص التنفيذي
+  executiveSummary?: ExecutiveSummaryData;
 
   // Section 1: معلومات أساسية (Q1 - Q13)
   basicInfo: {
@@ -164,6 +228,16 @@ export interface SemesterReportData {
     teacherInitiatives: string[]; // Q25
   };
 
+  // قياس الأثر التدريبي (قبل وبعد التدريب)
+  impactMeasurement?: {
+    title: string;
+    subtitle: string;
+    rows: ImpactMeasurementRow[];
+  };
+
+  // تفاصيل الحصص النموذجية للتعليم الإلكتروني (Q23 breakdown)
+  modelLessonsByMonth?: ModelLessonMonthRow[];
+
   // Section 4: تطوير المهارات الرقمية للطلبة (Q26 - Q29)
   studentsDev: {
     domains: string[]; // Q26
@@ -172,6 +246,9 @@ export interface SemesterReportData {
     workshops: ReportWorkshopRow[]; // Q28
     initiatives: string[]; // Q29
   };
+
+  // مؤشرات ClassDojo
+  classDojoStats?: ClassDojoStats;
 
   // Section 5: تطوير المهارات الرقمية لأولياء الأمور (Q30 - Q33)
   parentsDev: {
@@ -193,6 +270,15 @@ export interface SemesterReportData {
     motivations: string[]; // Q39
     qesEndOfSemesterReportIssued: boolean; // Q40
   };
+
+  // مؤشرات التقرير الشامل الفصلي لنظام قطر للتعليم (Q40 breakdown)
+  qesSemesterMetrics?: QesSemesterMetrics;
+
+  // تفاصيل وشواهد كافة الأقسام
+  narratives?: ReportNarratives;
+
+  // Section 7: التوصيات وخطة الفصل القادم
+  recommendations?: string[];
 }
 
 export function getSemesterReportDocId(academicYear: string, semesterKey: SemesterKey): string {
@@ -201,7 +287,8 @@ export function getSemesterReportDocId(academicYear: string, semesterKey: Semest
 }
 
 const LEGACY_S1_2627_DOC_ID = 'semester_report_2026_2027_s1';
-const STORAGE_PREFIX = 'qstss_semester_report_v2_';
+const STORAGE_PREFIX = 'qstss_semester_report_v3_';
+const LEGACY_STORAGE_PREFIX = 'qstss_semester_report_v2_';
 
 function makeZeroMonthRow(semesterKey: SemesterKey): MonthlyMetricRow {
   const out: MonthlyMetricRow = {};
@@ -229,11 +316,31 @@ function makePercentRow(semesterKey: SemesterKey): Record<string, string> & { to
 
 export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
   id: getSemesterReportDocId('2026-2027', 's1'),
+  schemaVersion: 3,
   title: 'التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — الفصل الدراسي الأول 2026-2027',
   semesterKey: 's1',
   semester: 'الفصل الدراسي الأول',
   academicYear: '2026-2027',
   submittedDate: '2026-12-08',
+  submittedDateDisplay: '8 ديسمبر 2026م',
+  targetEntity: 'وزارة التربية والتعليم والتعليم العالي – إدارة التعليم الإلكتروني والحلول الرقمية',
+
+  executiveSummary: {
+    subtitle: 'صورة شاملة لأداء التعليم الإلكتروني والحلول الرقمية في الفصل الدراسي الأول',
+    overviewParagraph:
+      'شهد الفصل الدراسي الأول تنفيذ خطة التطوير المهني للتعليم الإلكتروني وفق الخطة المعتمدة في أشهر سبتمبر وأكتوبر ونوفمبر، مع توقف مستحق في ديسمبر لبدء اختبارات نهاية الفصل في 6 ديسمبر 2026م. شمل التدريب جميع الفئات المستهدفة في الدليل الإجرائي: المعلمين المستجدين والمعلمين والإداريين والطلبة وأولياء الأمور، بإجمالي 18 ورشة و60 ساعة تدريبية، إلى جانب 14 حصة تعليم إلكتروني نموذجية و400 حصة فُعّلت فيها الأجهزة اللوحية أو معامل الحاسب.',
+    classPointCertifiedCount: 49,
+    meeeCertifiedCount: 37,
+    modelLessonsCount: 14,
+    highlights: [
+      'اعتماد المدرسة مدرسةً نموذجية من Microsoft (Microsoft Showcase School) للعام 2026–2027.',
+      'حصول المدرسة على اعتماد ClassPoint للعام 2026–2027.',
+      'إطلاق دليل تفعيل الأدوات التقنية ونشره لمجتمع المدرسة عبر المنصة الرسمية qstssdg.web.app.',
+      'ارتفاع متوسط أداء المعلمين في ورشة حماية البيانات من 34.8% إلى 87.9% وفق استمارة قياس الأثر.',
+      '93.9% نسبة السلوك الإيجابي لطلبة 14 شعبة على ClassDojo.',
+      'دعم تجهيز 4 مدارس تخصصية جديدة وتدريب معلميها وإدارييها ومنسقيها.',
+    ],
+  },
 
   basicInfo: {
     schoolName: 'قطر للعلوم والتكنولوجيا الثانوية للبنين',
@@ -248,7 +355,7 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       { id: 'sd-1', order: 1, hours: 5, topic: 'Microsoft Innovative Educator Expert (MIEE) 2026-2027' },
       { id: 'sd-2', order: 2, hours: 3, topic: 'ClassPoint Certified Educator 2026-2027' },
       { id: 'sd-3', order: 3, hours: 10, topic: 'UNESCO Global MOOC on the Ethics of AI' },
-      { id: 'sd-4', order: 4, hours: 2, topic: 'CANVA-AI IN THE CLASSROOM' },
+      { id: 'sd-4', order: 4, hours: 2, topic: 'CANVA – AI in the Classroom' },
       { id: 'sd-5', order: 5, hours: 20, topic: 'DIGITAL TRANSFORMATION' },
     ],
     hasNewTeachers: true,
@@ -256,13 +363,13 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
 
   newTeachersDev: {
     newTeachersCount: 8,
-    monthlyHours: { september: 10, october: 10, november: 10 },
-    monthlyBeneficiaries: { september: 8, october: 8, november: 8 },
+    monthlyHours: { september: 10, october: 10, november: 10, december: 0 },
+    monthlyBeneficiaries: { september: 8, october: 8, november: 8, december: 0 },
   },
 
   staffDev: {
     totalTeachers: 65,
-    planExecution: { september: true, october: true, november: true },
+    planExecution: { september: true, october: true, november: true, december: false },
     teacherWorkshopDomains: [
       'استخدام التكنولوجيا في التخطيط والتعليم',
       'استخدام التكنولوجيا في التقييم والمتابعة',
@@ -282,21 +389,21 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       'Edpuzzle',
       'ClassPoint',
     ],
-    teacherMonthlyHours: { september: 8, october: 8, november: 4 },
-    teacherMonthlyBeneficiaries: { september: 65, october: 65, november: 65 },
-    adminMonthlyHours: { september: 2, october: 2, november: 1 },
-    adminMonthlyBeneficiaries: { september: 20, october: 20, november: 20 },
+    teacherMonthlyHours: { september: 8, october: 8, november: 4, december: 0 },
+    teacherMonthlyBeneficiaries: { september: 65, october: 65, november: 65, december: 0 },
+    adminMonthlyHours: { september: 2, october: 2, november: 1, december: 0 },
+    adminMonthlyBeneficiaries: { september: 20, october: 20, november: 20, december: 0 },
     teacherWorkshops: [
-      { id: 'tw-1', order: 1, name: 'Edpuzzle - تطوير أدوات تقييم رقمية', date: '13/10/2026', category: 'تخصصية', hours: 2, attendees: 65 },
-      { id: 'tw-2', order: 2, name: 'تنفيذ دروس رقمية تفاعلية', date: '15/10/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-3', order: 3, name: 'Microsoft Innovative Educator Expert (MIEE)', date: '1/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
-      { id: 'tw-4', order: 4, name: 'Managing And Protecting Personal Data For Teachers', date: '12/11/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-5', order: 5, name: 'Digital Citizenship – A Digitally Conscious Family', date: '19/11/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-6', order: 6, name: 'استخدام الذكاء الاصطناعي لدعم التعليم والتعلم', date: '29/10/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-7', order: 7, name: 'Designing Digital Educational Plans — Digital Citizenship – A Digitally Conscious Family', date: '5/11/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-8', order: 8, name: 'ClassPoint Educator Certified', date: '29/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
-      { id: 'tw-9', order: 9, name: 'Delivering Interactive Digital Lessons', date: '22/10/2026', category: 'عامة', hours: 2, attendees: 65 },
-      { id: 'tw-10', order: 10, name: 'VR', date: '16/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
+      { id: 'tw-1', order: 1, name: 'Microsoft Innovative Educator Expert (MIEE)', date: '1/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
+      { id: 'tw-2', order: 2, name: 'الواقع الافتراضي في التعليم (VR)', date: '16/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
+      { id: 'tw-3', order: 3, name: 'ClassPoint Educator Certified', date: '29/9/2026', category: 'تخصصية', hours: 2, attendees: 65 },
+      { id: 'tw-4', order: 4, name: 'تطوير أدوات تقييم رقمية – Edpuzzle', date: '13/10/2026', category: 'تخصصية', hours: 2, attendees: 65 },
+      { id: 'tw-5', order: 5, name: 'تنفيذ دروس رقمية تفاعلية', date: '15/10/2026', category: 'عامة', hours: 2, attendees: 65 },
+      { id: 'tw-6', order: 6, name: 'Delivering Interactive Digital Lessons', date: '22/10/2026', category: 'عامة', hours: 2, attendees: 65 },
+      { id: 'tw-7', order: 7, name: 'استخدام الذكاء الاصطناعي لدعم التعليم والتعلم', date: '29/10/2026', category: 'عامة', hours: 2, attendees: 65 },
+      { id: 'tw-8', order: 8, name: 'Designing Digital Educational Plans – Digital Citizenship: A Digitally Conscious Family', date: '5/11/2026', category: 'عامة', hours: 2, attendees: 65 },
+      { id: 'tw-9', order: 9, name: 'Managing And Protecting Personal Data For Teachers', date: '12/11/2026', category: 'عامة', hours: 2, attendees: 65 },
+      { id: 'tw-10', order: 10, name: 'Digital Citizenship – A Digitally Conscious Family', date: '19/11/2026', category: 'عامة', hours: 2, attendees: 65 },
     ],
     adminWorkshops: [
       { id: 'aw-1', order: 1, name: 'ورشة عمل للإداريين عن تقنيات الذكاء الاصطناعي في تسريع المهام الإدارية', date: '13/9/2026', category: 'تخصصية', hours: 1, attendees: 20 },
@@ -308,18 +415,48 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       september: '6%',
       october: '6%',
       november: '7%',
+      december: '0',
       total: '25%',
     },
-    labTabletLessonsCount: { september: 100, october: 100, november: 100 },
+    labTabletLessonsCount: { september: 100, october: 100, november: 100, december: 100 },
     teacherInitiatives: [
-      'Developed the Guide for Activating Technology Tools and published it to all members of the school community through the official platform (qstssdg.web.app).',
-      '49 teachers earned the ClassPoint Certified Educator certificate after the certification workshop held at the school.',
-      'The school earned Microsoft accreditation as a Microsoft Showcase School for 2026–2027.',
-      'The school earned ClassPoint accreditation for 2026–2027.',
-      '37 teachers earned the Microsoft Elevate Educator Expert certificate.',
-      'Trained teachers, administrators and e-project coordinators at the new specialized schools to use educational systems and technology tools and to integrate them into teaching and learning.',
+      'دليل تفعيل الأدوات التقنية: إعداده ونشره لجميع أفراد المجتمع المدرسي عبر المنصة الرسمية qstssdg.web.app.',
+      'شهادة ClassPoint: حصول 49 معلماً على شهادة ClassPoint Certified Educator بعد ورشة الاعتماد التي عُقدت في المدرسة.',
+      'مدرسة Microsoft النموذجية: حصول المدرسة على اعتماد Microsoft Showcase School للعام 2026–2027.',
+      'اعتماد ClassPoint: حصول المدرسة على اعتماد ClassPoint للعام 2026–2027.',
+      'خبراء Microsoft: حصول 37 معلماً على شهادة Microsoft Elevate Educator Expert (57% من المعلمين).',
+      'دعم المدارس التخصصية الجديدة: تدريب المعلمين والإداريين ومنسقي المشاريع الإلكترونية فيها على الأنظمة التعليمية والأدوات التقنية ودمجها في التعليم والتعلم.',
     ],
   },
+
+  impactMeasurement: {
+    title: 'قياس الأثر التدريبي: ورشة «مهارات إدارة البيانات الشخصية للطلبة وحمايتها وسياسات التعليم الإلكتروني»',
+    subtitle: 'استمارة قياس أثر التدريب 2026–2027 · مقياس من 0 إلى 4 · أدوات القياس: اختبارات قبلية وبعدية للمعلمين، وتحليل الوثائق للإداريين والطلبة، والمقابلات لأولياء الأمور',
+    rows: [
+      { id: 'imp-1', groupLabel: 'المعلمون (64)', prePercent: 34.8, postPercent: 87.9, deltaPoints: 53.1 },
+      { id: 'imp-2', groupLabel: 'الهيئة الإدارية (34)', prePercent: 8.1, postPercent: 92.6, deltaPoints: 84.5 },
+      { id: 'imp-3', groupLabel: 'الطلبة (14 شعبة)', prePercent: 35.7, postPercent: 87.5, deltaPoints: 51.8 },
+      { id: 'imp-4', groupLabel: 'أولياء الأمور (عينة 7 شعب)', prePercent: 17.9, postPercent: 75.0, deltaPoints: 57.1 },
+    ],
+  },
+
+  modelLessonsByMonth: [
+    {
+      month: 'سبتمبر',
+      count: 3,
+      teachers: 'Mohammed Dadey (7A – STEM) · Cafer Yasli (9C – Math) · Karim Waljee (10D – CS)',
+    },
+    {
+      month: 'أكتوبر',
+      count: 4,
+      teachers: 'Dr Hossam Albanawi · Dr Alaa Husni · Mohammed Shafatha · Mohammed Omar',
+    },
+    {
+      month: 'نوفمبر',
+      count: 7,
+      teachers: 'Ibrahim Helmi · Anas Jaradat · Hossam Banawi · Roy Makhoul · Suleman Miah · Samir Bellafqi · Mohammad Al-Kafri',
+    },
+  ],
 
   studentsDev: {
     domains: [
@@ -327,37 +464,50 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
       'الأمان الرقمي والوعي السيبراني',
       'المواطنة الرقمية',
     ],
-    monthlyHours: { september: 2, october: 1, november: 1 },
-    monthlyBeneficiaries: { september: 48, october: 200, november: 200 },
+    monthlyHours: { september: 2, october: 1, november: 1, december: 0 },
+    monthlyBeneficiaries: { september: 48, october: 200, november: 200, december: 0 },
     workshops: [
       { id: 'sw-1', order: 1, name: 'المهارات التقنية الأساسية', date: '2/9/2026', category: 'إثرائية', hours: 2, attendees: 48 },
       { id: 'sw-2', order: 2, name: 'الأمان الرقمي والوعي السيبراني', date: '7/10/2026', category: 'إثرائية', hours: 1, attendees: 200 },
       { id: 'sw-3', order: 3, name: 'المواطنة الرقمية', date: '4/11/2026', category: 'إثرائية', hours: 1, attendees: 200 },
     ],
     initiatives: [
-      'Delivered awareness workshops for all students on the AI Integration in Education Policy (ED-P01) in Computer Science and Scientific Research classes, using presentations and short explainer videos. All grades then completed an evaluation worksheet on the policy.',
-      'Ran a Digital Citizenship workshop for Grade 9 students on the meaning of digital citizenship, the CIA triad of cybersecurity, and safe, responsible use of technology.',
-      'Trained all new Grade 7 students on the Qatar Education System in one session, then followed up with a hands-on workshop on uploading worksheets and homework to the system.',
-      'Held workshops for new Grade 9 students on the Qatar Education System, Microsoft Teams, OneDrive, cloud computing and live streaming, together with the Computer Science, Social Studies and Physical Education teachers.',
-      'Held an orientation for teachers and students on the latest Qatar Education System updates and the rules for uploading lessons and assessments. Also published the Guide for Activating Technology Tools for students and parents on the official platform (qstssdg.web.app).',
-      'Ran 14 model e-learning lessons during the semester in which students used a range of digital tools: PhET simulations, virtual reality (VR), Edpuzzle, ClassPoint, Desmos and AI tools. Some of these were paperless lessons held during Sustainability Week.',
-      'Motivated students and tracked their skills and behavior on ClassDojo, with monthly certificates of appreciation for outstanding students.',
-      "Supervised student research and technology projects in artificial intelligence and robotics, such as CoVision and HelmetVision, and helped students take part in competitions and exhibitions, including ITEX, WorldSkills, the Al-Saif Competition and the Teachers' Day Exhibition.",
-      'Held remote review sessions on Microsoft Teams before the first-semester midterm exams to support continued learning.',
+      'سياسة دمج الذكاء الاصطناعي (ED-P01): ورش توعوية لجميع الطلبة في حصص علوم الحاسب والبحث العلمي بالعروض والفيديوهات القصيرة، ثم ورقة عمل تقييمية عن السياسة لجميع الصفوف.',
+      'المواطنة الرقمية للصف التاسع: مفهوم المواطنة الرقمية، ومثلث أمن المعلومات (CIA)، والاستخدام الآمن والمسؤول للتكنولوجيا.',
+      'تهيئة طلبة الصف السابع الجدد: جلسة تدريبية على نظام قطر للتعليم، تبعتها ورشة تطبيقية لرفع أوراق العمل والواجبات على النظام.',
+      'تهيئة طلبة الصف التاسع الجدد: ورش على نظام قطر للتعليم وMicrosoft Teams وOneDrive والحوسبة السحابية والبث المباشر، بالتعاون مع معلمي علوم الحاسب والدراسات الاجتماعية والتربية البدنية.',
+      'لقاء تعريفي بتحديثات نظام قطر للتعليم وضوابط رفع الدروس والتقييمات، ونشر دليل تفعيل الأدوات التقنية للطلبة وأولياء الأمور عبر qstssdg.web.app.',
+      '14 حصة تعليم إلكتروني نموذجية استخدم فيها الطلبة محاكيات PhET والواقع الافتراضي وEdpuzzle وClassPoint وDesmos وأدوات الذكاء الاصطناعي، منها حصص بلا ورق في أسبوع الاستدامة.',
+      'التحفيز عبر ClassDojo: متابعة مهارات الطلبة وسلوكهم وشهادات تقدير شهرية للمتميزين (14 طالباً في سبتمبر بواقع طالب لكل شعبة).',
+      'المشاريع البحثية والتقنية: الإشراف على مشاريع في الذكاء الاصطناعي والروبوتات مثل CoVision وHelmetVision وChemistry Calculator، ودعم المشاركة في ITEX وWorldSkills ومسابقة SAIF ومعرض يوم المعلم.',
+      'التعلم عن بُعد: حصص مراجعة عبر Microsoft Teams قبل اختبارات منتصف الفصل الأول لجميع الصفوف (7–12) وفق جدول معلن.',
     ],
+  },
+
+  classDojoStats: {
+    asOfDate: '19 ديسمبر 2026',
+    sectionsLabel: '14 شعبة في الصفوف 7 و9 و10 و11',
+    trackedStudents: 220,
+    positivePoints: 30447,
+    needsWorkPoints: 1973,
+    positiveRate: '93.9%',
+    observedSkills:
+      'المشاركة الصفية، والتواصل، والتعاون، والابتكار، والتفكير الناقد، وطلب العلم، والمبادرة، والمسؤولية الذاتية، والاحترام، والانضباط، والإتقان، والإنجاز.',
   },
 
   parentsDev: {
     domains: ['المواطنة الرقمية'],
     otherDomains: ['أسرة واعية رقمياً'],
-    monthlyHours: { september: 0, october: 1, november: 0 },
+    monthlyHours: { september: 0, october: 1, november: 0, december: 0 },
     totalHours: 1,
-    monthlyBeneficiaries: { september: 0, october: 180, november: 0 },
+    monthlyBeneficiaries: { september: 0, october: 180, november: 0, december: 0 },
     totalBeneficiaries: 180,
     workshops: [
-      { id: 'pw-1', order: 1, name: 'أسرة واعية رقمياً - المواطنة الرقمية', date: '11/10/2026', category: 'إثرائية', hours: 1, attendees: 180 },
+      { id: 'pw-1', order: 1, name: 'أسرة واعية رقمياً – المواطنة الرقمية', date: '11/10/2026', category: 'إثرائية', hours: 1, attendees: 180 },
     ],
     hasLeadingPractice: false,
+    leadingPracticeNote:
+      'ممارسة مرشّحة للفصل الثاني: «المتابعة الرقمية الذكية لتفعيل نظام قطر للتعليم بمؤشرات أداء مركّبة»، ومسودتها جاهزة للتقديم.',
   },
 
   additionalInfo: {
@@ -373,13 +523,13 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
         id: 'ch-2',
         order: 2,
         challenge: 'زيادة أعداد المعلمين والموظفين الجدد مع افتتاح مدارس تخصصية جديدة',
-        solution: 'التدريب المستمر على طول الفصل الدراسي الأول',
+        solution: 'التدريب المستمر على طول الفصل الدراسي الأول.',
         implemented: true,
       },
       {
         id: 'ch-3',
         order: 3,
-        challenge: 'تنوع لغات الهيئة التدريسية، ففيها عدد كبير من المعلمين الناطقين بغير العربية في مواد العلوم المتقدمة و AP و STEM',
+        challenge: 'تنوع لغات الهيئة التدريسية، ففيها عدد كبير من المعلمين الناطقين بغير العربية في مواد العلوم المتقدمة وAP وSTEM',
         solution: 'إعداد المواد التدريبية والأدلة بلغتين.',
         implemented: true,
       },
@@ -387,14 +537,14 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
         id: 'ch-4',
         order: 4,
         challenge: 'سرعة الإنترنت والمنصات التعليمية الرقمية',
-        solution: 'زيادة سرعة الإنترنت في المدرسة',
+        solution: 'زيادة سرعة الإنترنت في المدرسة.',
         implemented: false,
       },
     ],
     extraTasks: [
-      'المشاركة في المسابقات والمشاريع البحثية والابتكارية',
-      'المشاركة في تجهيزات المدارس التخصصية الجديدة وعددها ٤',
-      'المشاركة في تبادل الخبرات مع المدارس الأخرى والتخصصية',
+      'المشاركة في المسابقات والمشاريع البحثية والابتكارية: CoVision (ITEX ومسابقة SAIF السعودية ومعرض يوم المعلم)، وHelmetVision، وChemistry Calculator (Raspberry Pi – باحث 10)، ومسابقة WorldSkills الداخلية.',
+      'المشاركة في تجهيزات المدارس التخصصية الجديدة وعددها 4: اجتماعات تصميم المعامل، والمواصفات الفنية لمعامل الاتصالات والحاسب واللغات والشبكات، وقوائم تجهيزات المدرستين 13 و14، ومتابعة اشتراكات المنصات لمدرستي السخامة وروضة الحمامة.',
+      'المشاركة في تبادل الخبرات مع المدارس الأخرى والتخصصية: لقاء منسقي المدارس التخصصية الثلاث (27 أغسطس)، واستضافة فريق مدرسة البنات – روضة الحمامة (7 سبتمبر) حول البوابة والحسابات وإعداد Teams وOutlook.',
     ],
     motivations: [
       'تم تكريم المعلمين على التفعيل الجيد للحلول الإلكترونية',
@@ -402,6 +552,74 @@ export const DEFAULT_SEMESTER_1_2026_2027_REPORT: SemesterReportData = {
     ],
     qesEndOfSemesterReportIssued: true,
   },
+
+  qesSemesterMetrics: {
+    activeSubjectsAndTeachers: '137 مادة · 35 معلماً',
+    assignedAssessments: '1,040 (89.1%)',
+    submissions: '11,369',
+    completionRate: '74.0%',
+    gradingRate: '84.4%',
+    leaderboardParticipation: '68.9%',
+  },
+
+  narratives: {
+    basicInfoDetails: [
+      'المدرسة هي المدرسة المؤسِّسة لشبكة مدارس قطر للعلوم والتكنولوجيا (أم السنيم)، وتضم الشبكة في 2026–2027 ثلاث مدارس: أم السنيم، والسخامة للبنين، وروضة الحمامة للبنات، وتتوسع إلى خمس مدارس في 2027–2028.',
+      'تضم المدرسة الصفوف 7 و9 و10 و11 و12، ويتوزع طلابها البالغ عددهم 281 طالباً على 20 شعبة، مع مسارات متقدمة في العلوم ومقررات AP وSTEM.',
+      'يتولى منسق المشاريع الإلكترونية جميع مهام الملفات الخمسة المعتمدة في «الدليل الإجرائي لتفعيل التعليم الإلكتروني والحلول الرقمية 2026–2027»: التخطيط والمتابعة، وتطوير المهارات الرقمية، والزيارات والاجتماعات، وحصص التعليم الإلكتروني، والممارسات.',
+      'انضم إلى المدرسة 8 معلمين مستجدين مع التوسع في المدارس التخصصية، وأُعدّت لهم «خطة التهيئة الشاملة للموظفين 2026–2027» (الإصدار الرابع).',
+      'الموقع الرسمي للمدرسة: qstssboys.qa · بوابة الأنظمة: qstssboys.qa/portal',
+    ],
+    selfDevDetails: [
+      '5 برامج وشهادات دولية في التحول الرقمي وأخلاقيات الذكاء الاصطناعي وأدوات التعليم التفاعلي.',
+      'شهادات إضافية موثقة في ملف التطوير الذاتي: Canva AI Essentials، وحماية البيانات الشخصية، والتحول الرقمي في التعليم المهني، وشارات Hour of AI Educator (8–9 ديسمبر 2026).',
+      'انعكس هذا التطوير مباشرة على ورش المعلمين (MIEE وClassPoint والذكاء الاصطناعي) وعلى تطبيق سياسة دمج الذكاء الاصطناعي ED-P01.',
+    ],
+    newTeachersDetails: [
+      'يوم التهيئة التقنية (26 أغسطس): أربع ورش متوازية للكادر التخصصي الجديد: ClassPoint، وNotebookLM وGrok AI، وEdpuzzle، وClassDojo وCanva.',
+      'برنامج خطة التهيئة الشاملة: جلسات Microsoft 365 والسبورات التفاعلية، وأنظمة الوزارة الإلكترونية، ونظام قطر للتعليم (إدارة المقررات والدروس والتقييمات).',
+      'جلسات فردية موثقة: نحو 28 كشف تدريب فردي موقّع (أغسطس – سبتمبر) شملت نظام قطر للتعليم، والبث المباشر عبر Teams، وGoogle AI Studio، وCalameo.',
+      'إجمالي الفصل: 30 ساعة، و8 مستفيدين بنسبة تغطية 100%. ديسمبر = 0 لتزامنه مع اختبارات نهاية الفصل التي بدأت في 6 ديسمبر 2026م.',
+    ],
+    planExecutionNote:
+      'نُفّذت الخطة الداخلية للتطوير المهني (الرمز QSTSS-PD-PLAN-2026-2027-T1)، وهي خطة حيّة من 51 بنداً تُحدَّث مع إضافة كل ورشة، ووُثّقت تقارير الورش ضمن الخطة المعتمدة. لم تُنفّذ برامج في ديسمبر بسبب اختبارات نهاية الفصل.',
+    teacherWorkshopsDetails: [
+      'ورشة Edpuzzle (13 أكتوبر): قدّمتها مدربة معتمدة من شركة Edpuzzle في مسرح المدرسة لجميع المعلمين، بتطبيق عملي: إنشاء صف تجريبي، وإضافة أسئلة تفاعلية وتوليدها بالذكاء الاصطناعي، وإسناد الدرس عبر Microsoft Teams مع منع التقديم السريع، وقراءة تقارير أداء الطلبة. من توصياتها: درس تفاعلي واحد على الأقل شهرياً لكل معلم، وبنك دروس تفاعلية لكل قسم.',
+      'ورشة الذكاء الاصطناعي لدعم التعليم والتعلم (29 أكتوبر): تناولت مفهوم الذكاء الاصطناعي وفق تعريف اليونسكو وتقنياته، وتطبيقاته للمعلم والطالب، ومحاور سياسة ED-P01 الخمسة والممارسات المسموحة والمحظورة، مع نشاط لتحليل مواقف واقعية. من توصياتها: الاقتصار على الأدوات المعتمدة، وعدم إدخال بيانات الطلبة، وتوقيع إقرارات الاستخدام المسؤول.',
+      'كل ورشة موثّقة بتقرير «Reporting PD Sessions» معتمد من النائب الأكاديمي، مع العرض التقديمي وكشف الحضور، ومتابعة الأثر عبر تخطيط الدروس والمشاهدات الصفية ونتائج الطلبة.',
+    ],
+    adminWorkshopsNote:
+      'إضافة إلى ذلك قُدّمت في 15 أكتوبر 2026 ورشتا «مهارات إدارة البيانات الشخصية للطلبة وحمايتها» و«سياسات التعليم الإلكتروني والاستخدام الأخلاقي للتكنولوجيا» لجميع الفئات الأربع، ومنها الهيئة الإدارية، بمحتوى خاص بالإداريين: المبادئ السبعة لحماية البيانات، وضبط الصلاحيات وفق مبدأ «الحاجة إلى المعرفة»، والمشاركة الآمنة للملفات عبر OneDrive، وخطوات الاستجابة للحوادث.',
+    labLessonsNote:
+      'بمعدل 100 حصة شهرياً طوال الفصل، يدعمها اشتراك المدرسة في منصات معتمدة مثل Edpuzzle وALEKS وKhan Academy وGizmos وClassPoint.',
+    teacherSupportingInitiatives: [
+      'دليل الروابط والمنصات (qstssdg.web.app لأولياء الأمور والطلبة · qstssboys.qa/portal · qstsselearning.web.app للمنسقين والإدارة).',
+      'دليل المعلم لأنظمة المدرسة الإلكترونية (ثنائي اللغة، 7 نوفمبر 2026).',
+      'تقارير متابعة شهرية تحليلية لنظام قطر للتعليم (سبتمبر، أكتوبر، نوفمبر) مع خطط تدخل للشعب ذات الأولوية.',
+      'آلية معتمدة لأنشطة التقييم الإلكتروني الصفية: تكوينية، 15 دقيقة كحد موصى به، وتصحيح خلال 3 أيام عمل.',
+      'استبانة Edpuzzle وGizmos للمعلمين (54 استجابة): 2,386 فيديو على قنوات المعلمين، 91.7% منها في مواد STEM.',
+      'إجراءات اعتماد 15 منصة تعليمية (منها Edpuzzle وIXL وALEKS وKhan Academy وGizmos وAP Classroom).',
+    ],
+    parentsIntroNote:
+      'إضافة إلى اللقاء التعريفي الأول لأولياء الأمور (14 سبتمبر) عن التعليم الإلكتروني والحلول الرقمية، ودليل دخول أولياء الأمور إلى نظام قطر للتعليم.',
+    leadingPracticeCandidate:
+      'ممارسة مرشّحة للفصل الثاني: «المتابعة الرقمية الذكية لتفعيل نظام قطر للتعليم بمؤشرات أداء مركّبة»، ومسودتها جاهزة للتقديم.',
+    challengesSummaryNote:
+      'نُفّذت حلول 3 من 4 تحديات (75%). يتطلب تحدي سرعة الإنترنت دعماً من الجهات المختصة، وقد أُعدّ جرد للتطبيقات في المدارس التقنية يوضح احتياجات النطاق الترددي وجودة الخدمة لكل تطبيق.',
+    recognitionDetails: [
+      'شهادات تقدير للمعلمين: 10 معلمين (14 أكتوبر) و10 معلمين عن شهر نوفمبر (7 ديسمبر) هم: إبراهيم عوني النعيمي، وأوزدن أوزغور، وإياد أحمد سلمان، وإيلفيس إيلوم تيتي، وجعفر ياشلي، وسمير بلفقي، وكريم ولجي، ومحمد شفاتا أحمد، ومحمد عيسى دادي، وناصر أحمد حلوة.',
+      'الطلبة المتميزون شهرياً على ClassDojo مع شهادات تقدير (14 طالباً في سبتمبر).',
+      'تحفيز خاص للمعلمين المستجدين.',
+    ],
+  },
+
+  recommendations: [
+    'رفع نسبة المعلمين المقدمين لحصص التعليم الإلكتروني عبر جدول شهري معلن للحصص النموذجية.',
+    'تقديم الممارسة الرقمية الرائدة «المتابعة الرقمية الذكية لتفعيل نظام قطر للتعليم» في تقرير الفصل الثاني.',
+    'التركيز في متابعة نظام قطر للتعليم على الصف الثاني عشر ومقررات AP ومعالجة تراكم التصحيح.',
+    'توحيد طريقة احتساب الساعات والحضور الشهرية من كشوف الحضور الفعلية.',
+    'متابعة طلب رفع سرعة الإنترنت مع الجهات المختصة لدعم المنصات الرقمية.',
+  ],
 };
 
 export function createDefaultSemesterReport(
@@ -415,11 +633,22 @@ export function createDefaultSemesterReport(
   const cfg = SEMESTER_CONFIG[semesterKey];
   return {
     id: getSemesterReportDocId(academicYear, semesterKey),
+    schemaVersion: 3,
     title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${academicYear}`,
     semesterKey,
     semester: cfg.label,
     academicYear,
-    submittedDate: new Date().toISOString().split('T')[0],
+    submittedDate: new Date().toISOString().slice(0, 10),
+    targetEntity: 'وزارة التربية والتعليم والتعليم العالي – إدارة التعليم الإلكتروني والحلول الرقمية',
+
+    executiveSummary: {
+      subtitle: `صورة شاملة لأداء التعليم الإلكتروني والحلول الرقمية في ${cfg.label} (${cfg.periodLabel})`,
+      overviewParagraph: `يتضمن هذا التقرير جميع أنشطة التطوير المهني والتمكين الرقمي المنفذة خلال ${cfg.label} (${cfg.periodLabel}) للعام الأكاديمي ${academicYear}م، ويُحدّث تلقائياً ومباشرة من مدخلات النظام.`,
+      classPointCertifiedCount: 0,
+      meeeCertifiedCount: 0,
+      modelLessonsCount: 0,
+      highlights: [],
+    },
 
     basicInfo: {
       schoolName: 'قطر للعلوم والتكنولوجيا الثانوية للبنين',
@@ -431,11 +660,11 @@ export function createDefaultSemesterReport(
       totalStudents: 281,
       coordinatorsCount: 1,
       selfDevTopics: [],
-      hasNewTeachers: true,
+      hasNewTeachers: false,
     },
 
     newTeachersDev: {
-      newTeachersCount: 8,
+      newTeachersCount: 0,
       monthlyHours: makeZeroMonthRow(semesterKey),
       monthlyBeneficiaries: makeZeroMonthRow(semesterKey),
     },
@@ -492,6 +721,8 @@ export function createDefaultSemesterReport(
       ],
       qesEndOfSemesterReportIssued: false,
     },
+
+    recommendations: [],
   };
 }
 
@@ -506,13 +737,111 @@ function normalizeLoadedReport(
   semesterKey: SemesterKey
 ): SemesterReportData {
   const cfg = SEMESTER_CONFIG[semesterKey];
+  const isOfficialS1 = academicYear === '2026-2027' && semesterKey === 's1';
+  const def = isOfficialS1 ? DEFAULT_SEMESTER_1_2026_2027_REPORT : null;
+
+  // Ensure every active semester month exists (e.g., migrating S1 reports to include December)
+  const ensureMonths = (row: MonthlyMetricRow | undefined, fallback?: MonthlyMetricRow): MonthlyMetricRow => {
+    const out: MonthlyMetricRow = { ...(row || {}) };
+    cfg.months.forEach(m => {
+      if (out[m.key] === undefined || out[m.key] === null) {
+        out[m.key] = fallback?.[m.key] ?? 0;
+      }
+    });
+    return out;
+  };
+  const ensurePlan = (row: MonthlyPlanExecution | undefined, fallback?: MonthlyPlanExecution): MonthlyPlanExecution => {
+    const out: MonthlyPlanExecution = { ...(row || {}) };
+    cfg.months.forEach(m => {
+      if (out[m.key] === undefined || out[m.key] === null) {
+        out[m.key] = fallback?.[m.key] ?? false;
+      }
+    });
+    return out;
+  };
+  const ensurePct = (
+    row: (Record<string, string> & { total: string }) | undefined,
+    fallback?: Record<string, string> & { total: string }
+  ): Record<string, string> & { total: string } => {
+    const out: Record<string, string> & { total: string } = {
+      ...(row || {}),
+      total: row?.total ?? fallback?.total ?? '0%',
+    };
+    cfg.months.forEach(m => {
+      if (out[m.key] === undefined || out[m.key] === null) {
+        out[m.key] = fallback?.[m.key] ?? '0%';
+      }
+    });
+    return out;
+  };
+
+  // Preserve any newly auto-synced items when enriching an older schema v1/v2 S1 2026-2027 report to schema v3
+  const upgradeToV3 = isOfficialS1 && (raw.schemaVersion || 1) < 3;
+  if (upgradeToV3 && def) {
+    const syncedSelfDev = (raw.basicInfo?.selfDevTopics || []).filter(t => t.isAutoSynced);
+    const syncedTeacherWs = (raw.staffDev?.teacherWorkshops || []).filter(w => w.isAutoSynced);
+    const syncedAdminWs = (raw.staffDev?.adminWorkshops || []).filter(w => w.isAutoSynced);
+    const syncedStudentWs = (raw.studentsDev?.workshops || []).filter(w => w.isAutoSynced);
+    const syncedParentWs = (raw.parentsDev?.workshops || []).filter(w => w.isAutoSynced);
+
+    const enriched: SemesterReportData = {
+      ...structuredClone(def),
+      excludedSourceKeys: raw.excludedSourceKeys || [],
+      syncedTextRefs: raw.syncedTextRefs || {},
+      syncMeta: raw.syncMeta,
+      updatedAt: raw.updatedAt,
+    };
+    if (syncedSelfDev.length > 0) enriched.basicInfo.selfDevTopics.push(...syncedSelfDev);
+    if (syncedTeacherWs.length > 0) enriched.staffDev.teacherWorkshops.push(...syncedTeacherWs);
+    if (syncedAdminWs.length > 0) enriched.staffDev.adminWorkshops.push(...syncedAdminWs);
+    if (syncedStudentWs.length > 0) enriched.studentsDev.workshops.push(...syncedStudentWs);
+    if (syncedParentWs.length > 0) enriched.parentsDev.workshops.push(...syncedParentWs);
+    return enriched;
+  }
+
   return {
     ...raw,
     id: getSemesterReportDocId(academicYear, semesterKey),
+    schemaVersion: 3,
     academicYear,
     semesterKey,
     semester: cfg.label,
     title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${academicYear}`,
+    submittedDateDisplay: raw.submittedDateDisplay || def?.submittedDateDisplay,
+    targetEntity: raw.targetEntity || def?.targetEntity || 'وزارة التربية والتعليم والتعليم العالي – إدارة التعليم الإلكتروني والحلول الرقمية',
+    executiveSummary: raw.executiveSummary || def?.executiveSummary,
+    newTeachersDev: {
+      ...raw.newTeachersDev,
+      monthlyHours: ensureMonths(raw.newTeachersDev?.monthlyHours, def?.newTeachersDev.monthlyHours),
+      monthlyBeneficiaries: ensureMonths(raw.newTeachersDev?.monthlyBeneficiaries, def?.newTeachersDev.monthlyBeneficiaries),
+    },
+    staffDev: {
+      ...raw.staffDev,
+      planExecution: ensurePlan(raw.staffDev?.planExecution, def?.staffDev.planExecution),
+      teacherMonthlyHours: ensureMonths(raw.staffDev?.teacherMonthlyHours, def?.staffDev.teacherMonthlyHours),
+      teacherMonthlyBeneficiaries: ensureMonths(raw.staffDev?.teacherMonthlyBeneficiaries, def?.staffDev.teacherMonthlyBeneficiaries),
+      adminMonthlyHours: ensureMonths(raw.staffDev?.adminMonthlyHours, def?.staffDev.adminMonthlyHours),
+      adminMonthlyBeneficiaries: ensureMonths(raw.staffDev?.adminMonthlyBeneficiaries, def?.staffDev.adminMonthlyBeneficiaries),
+      eLearningLessonTeachersPercent: ensurePct(raw.staffDev?.eLearningLessonTeachersPercent, def?.staffDev.eLearningLessonTeachersPercent),
+      labTabletLessonsCount: ensureMonths(raw.staffDev?.labTabletLessonsCount, def?.staffDev.labTabletLessonsCount),
+    },
+    studentsDev: {
+      ...raw.studentsDev,
+      monthlyHours: ensureMonths(raw.studentsDev?.monthlyHours, def?.studentsDev.monthlyHours),
+      monthlyBeneficiaries: ensureMonths(raw.studentsDev?.monthlyBeneficiaries, def?.studentsDev.monthlyBeneficiaries),
+    },
+    parentsDev: {
+      ...raw.parentsDev,
+      monthlyHours: ensureMonths(raw.parentsDev?.monthlyHours, def?.parentsDev.monthlyHours),
+      monthlyBeneficiaries: ensureMonths(raw.parentsDev?.monthlyBeneficiaries, def?.parentsDev.monthlyBeneficiaries),
+      leadingPracticeNote: raw.parentsDev?.leadingPracticeNote ?? def?.parentsDev.leadingPracticeNote,
+    },
+    impactMeasurement: raw.impactMeasurement || def?.impactMeasurement,
+    modelLessonsByMonth: raw.modelLessonsByMonth || def?.modelLessonsByMonth,
+    classDojoStats: raw.classDojoStats || def?.classDojoStats,
+    qesSemesterMetrics: raw.qesSemesterMetrics || def?.qesSemesterMetrics,
+    narratives: raw.narratives || def?.narratives,
+    recommendations: raw.recommendations || def?.recommendations,
   };
 }
 
@@ -538,7 +867,9 @@ export async function loadSemesterReport(
 
   if (typeof window !== 'undefined') {
     try {
-      const raw = localStorage.getItem(`${STORAGE_PREFIX}${docId}`);
+      const raw =
+        localStorage.getItem(`${STORAGE_PREFIX}${docId}`) ||
+        localStorage.getItem(`${LEGACY_STORAGE_PREFIX}${docId}`);
       if (raw) {
         const parsed = JSON.parse(raw) as SemesterReportData;
         if (parsed && parsed.basicInfo && parsed.staffDev) {
@@ -564,6 +895,7 @@ export async function saveSemesterReport(report: SemesterReportData): Promise<bo
   const payload: SemesterReportData = {
     ...report,
     id: docId,
+    schemaVersion: 3,
     semester: cfg.label,
     title: `التقرير الفصلي للتعليم الإلكتروني والحلول الرقمية — ${cfg.label} ${report.academicYear}`,
     updatedAt: new Date().toISOString(),
@@ -572,6 +904,11 @@ export async function saveSemesterReport(report: SemesterReportData): Promise<bo
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(`${STORAGE_PREFIX}${docId}`, JSON.stringify(payload));
+      window.dispatchEvent(
+        new CustomEvent('qstss_semester_report_updated', {
+          detail: { academicYear: report.academicYear, semesterKey: report.semesterKey, timestamp: Date.now() },
+        })
+      );
     } catch {
       // ignore
     }

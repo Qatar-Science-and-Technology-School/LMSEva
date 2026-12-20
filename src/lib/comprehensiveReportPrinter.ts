@@ -39,6 +39,7 @@ import {
   NOVEMBER_SUBJECTS_LMS_STATS,
   NOVEMBER_DEPARTMENT_CHAMPIONS_10,
 } from './data';
+import { openLetterheadPrintWindow } from './letterhead';
 
 interface PrintReportOptions {
   monthName: string;
@@ -65,11 +66,8 @@ export function printComprehensiveLmsReport(options: PrintReportOptions) {
   const subjectsList = isSep ? SUBJECTS_LMS_STATS : isOct ? OCTOBER_SUBJECTS_LMS_STATS : NOVEMBER_SUBJECTS_LMS_STATS;
   const deptChampions = isSep ? DEPARTMENT_CHAMPIONS_10 : isOct ? OCTOBER_DEPARTMENT_CHAMPIONS_10 : NOVEMBER_DEPARTMENT_CHAMPIONS_10;
 
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لطباعة التقرير الشامل.');
-    return;
-  }
+  const _unusedPrintWindow = true;
+  if (!_unusedPrintWindow) return;
 
   // Split teachers into 2 groups for A3 Landscape pages
   const midIndex = Math.ceil(teachersList.length / 2);
@@ -81,7 +79,7 @@ export function printComprehensiveLmsReport(options: PrintReportOptions) {
   const adminRatingsCol1 = adminRatingsList.slice(0, adminMid);
   const adminRatingsCol2 = adminRatingsList.slice(adminMid);
 
-  printWindow.document.write(`
+  const rawHtml = `
     <!DOCTYPE html>
     <html dir="rtl" lang="ar">
       <head>
@@ -1075,7 +1073,7 @@ export function printComprehensiveLmsReport(options: PrintReportOptions) {
         </script>
       </body>
     </html>
-  `);
+  `;
 
-  printWindow.document.close();
+  openLetterheadPrintWindow(rawHtml, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true });
 }

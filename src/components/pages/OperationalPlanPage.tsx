@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, SCHOOL_NAME, isSuperAdmin } from '@/lib/data';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import {
   OperationalObjective,
   OperationalAction,
@@ -102,6 +103,14 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
       isMounted = false;
     };
   }, [selectedYear]);
+
+  // Live continuous sync: automatically pull additions/updates from ANY connected LMS module
+  useLiveDataSync(() => {
+    if (syncing) return;
+    loadOperationalPlan(selectedYear)
+      .then(updated => setState(updated))
+      .catch(() => {});
+  }, { ignoreCollections: ['semester_reports', 'operational_plan'], debounceMs: 700 });
 
   // Manual continuous sync
   const handleManualSync = async () => {

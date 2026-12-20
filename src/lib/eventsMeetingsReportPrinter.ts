@@ -10,6 +10,7 @@ import {
   EVENT_NATURE_CONFIG,
   EVENT_STATUS_CONFIG,
 } from './eventsMeetingsData';
+import { openLetterheadPrintWindow } from './letterhead';
 
 interface PrintOptions {
   title?: string;
@@ -563,16 +564,9 @@ const COMMON_SIGNATURES_HTML = `
   </div>
 `;
 
-// Helper: Open print window
-function openPrintWindow(docTitle: string, content: string, styles: string) {
-  const printWindow = window.open('', '_blank', 'width=1400,height=900');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لطباعة التقرير.');
-    return;
-  }
-
-  printWindow.document.open();
-  printWindow.document.write(`
+// Helper: Open print window wrapped in Official School Letterhead
+function openPrintWindow(docTitle: string, content: string, styles: string, isSingleLandscapeA4 = false) {
+  const html = `
     <!DOCTYPE html>
     <html dir="rtl" lang="ar">
       <head>
@@ -594,8 +588,13 @@ function openPrintWindow(docTitle: string, content: string, styles: string) {
         </script>
       </body>
     </html>
-  `);
-  printWindow.document.close();
+  `;
+  openLetterheadPrintWindow(html, {
+    orientation: 'landscape',
+    paperSize: isSingleLandscapeA4 ? 'A4' : 'A3',
+    singlePage: isSingleLandscapeA4,
+    hideInlineLogos: true,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -902,5 +901,5 @@ export function printSingleEventMeetingReport(item: EventMeetingItem) {
     ${COMMON_SIGNATURES_HTML}
   `;
 
-  openPrintWindow(`${docTypeLabel} (أفقي) - ${item.title}`, content, COMMON_LANDSCAPE_SINGLE_STYLES);
+  openPrintWindow(`${docTypeLabel} (أفقي) - ${item.title}`, content, COMMON_LANDSCAPE_SINGLE_STYLES, true);
 }

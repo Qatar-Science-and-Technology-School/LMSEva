@@ -1,5 +1,6 @@
 'use client';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import {
   db,
   MONTHS,
@@ -297,16 +298,20 @@ export default function TakreemPage({ currentUser, selectedYear: propYear, onNav
     setEditingDeptRank(null);
   };
 
-  useEffect(() => {
+  const loadTakreemData = useCallback((silent = false) => {
     Promise.all([db.getTeachers(), db.getEvaluations(), db.getDepartments()])
       .then(([t, e, d]) => {
         setTeachers(t);
         setEvaluations(e);
         setDepartments(d);
-        if (t && t.length > 0) setCustomTeacherId(t[0].id);
-        setLoading(false);
+        if (t && t.length > 0 && !customTeacherId) setCustomTeacherId(t[0].id);
+        if (!silent) setLoading(false);
       });
+  }, [customTeacherId]);
+  useEffect(() => {
+    loadTakreemData(false);
   }, []);
+  useLiveDataSync(() => loadTakreemData(true), { collections: ['teachers', 'evaluations', 'departments', 'takreem_settings'], debounceMs: 500 });
 
   useEffect(() => {
     if (propYear) setSelYear(propYear);

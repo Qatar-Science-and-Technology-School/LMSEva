@@ -1,5 +1,6 @@
 'use client';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { 
   Trophy, Award, Medal, Star, Target, Plus, Search, Filter, 
   Download, Printer, Edit2, Trash2, ExternalLink, FileText, 
@@ -48,9 +49,13 @@ export default function AchievementsPage({ currentUser, onNavigate, selectedYear
   const canDelete = isAdmin;
 
   // Initialize
-  useEffect(() => {
+  const reloadAchievements = useCallback(() => {
     db.getAchievements().then(data => setAchievements(data));
   }, []);
+  useEffect(() => {
+    reloadAchievements();
+  }, [reloadAchievements]);
+  useLiveDataSync(reloadAchievements, { collections: ['achievements'], debounceMs: 400 });
 
   const saveAchievements = async (newData: Achievement[]) => {
     if (!isAdmin) return;

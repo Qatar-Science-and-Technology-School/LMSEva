@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import {
   db,
   MONTHS,
@@ -828,6 +829,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   };
 
   useEffect(() => { reload(); }, []);
+  useLiveDataSync(() => { reload(); }, { collections: ['teachers', 'departments', 'evaluations'], debounceMs: 500 });
   useEffect(() => { if (propYear) setYear(propYear); }, [propYear]);
 
   // ── 4. Helper Functions ──

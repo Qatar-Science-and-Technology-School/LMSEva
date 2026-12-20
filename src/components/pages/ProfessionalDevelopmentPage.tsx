@@ -1,5 +1,6 @@
 'use client';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { 
   GraduationCap, ClipboardList, Search, Filter, Plus, 
   Download, Printer, Edit2, Trash2, ExternalLink, 
@@ -221,24 +222,26 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
   const canEdit = isAdmin;
   const canDelete = isAdmin;
 
-  useEffect(() => {
-    const loadData = async () => {
-      const [w, r, m, t, d] = await Promise.all([
-        db.getWorkshops(), 
-        db.getIndividualPDRecords(), 
-        db.getMeeeRecords(),
-        db.getTeachers(),
-        db.getDepartments()
-      ]);
-      
-      setWorkshops(w);
-      setIndividualRecords(r);
-      setMeeeRecords(m);
-      setTeachers(t);
-      setDepartments(d);
-    };
-    loadData();
+  const loadPDData = useCallback(async () => {
+    const [w, r, m, t, d] = await Promise.all([
+      db.getWorkshops(),
+      db.getIndividualPDRecords(),
+      db.getMeeeRecords(),
+      db.getTeachers(),
+      db.getDepartments(),
+    ]);
+    setWorkshops(w);
+    setIndividualRecords(r);
+    setMeeeRecords(m);
+    setTeachers(t);
+    setDepartments(d);
   }, []);
+  useEffect(() => {
+    loadPDData();
+  }, [loadPDData]);
+  useLiveDataSync(() => {
+    loadPDData();
+  }, { collections: ['workshops', 'individualPDRecords', 'meeeRecords', 'teachers', 'departments', 'pd_plan'], debounceMs: 500 });
 
   const saveWorkshops = async (newWorkshops: Workshop[]) => {
     const sorted = sortWorkshopsNewestFirst(newWorkshops);

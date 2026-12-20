@@ -11,6 +11,7 @@ import {
   calculateSelfDevelopmentStats,
   sortSelfDevRecordsNewestFirst,
 } from './selfDevelopmentData';
+import { injectOfficialLetterhead } from './letterhead';
 
 interface PrintReportOptions {
   title?: string;
@@ -540,7 +541,7 @@ export function printComprehensiveSelfDevelopmentReport(
     </html>
   `;
 
-  printWindow.document.write(html);
+  printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A4', hideInlineLogos: true }));
   printWindow.document.close();
 }
 
@@ -582,14 +583,14 @@ export function printSingleSelfDevelopmentCard(record: SelfDevelopmentRecord): v
             box-sizing: border-box;
           }
           .cert-frame {
-            width: 267mm;
-            height: 180mm;
-            background: #fff;
-            border: 4px solid #0F2044;
+            width: 100%;
+            height: 155mm;
+            background: rgba(255,255,255,0.92);
+            border: 3px solid #0F2044;
             border-radius: 12px;
-            padding: 20px 30px;
+            padding: 16px 26px;
             position: relative;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            box-shadow: none;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -736,6 +737,6 @@ export function printSingleSelfDevelopmentCard(record: SelfDevelopmentRecord): v
     </html>
   `;
 
-  printWindow.document.write(html);
+  printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A4', singlePage: true, hideInlineLogos: true, topMm: 30, bottomMm: 21, sideMm: 10 }));
   printWindow.document.close();
 }

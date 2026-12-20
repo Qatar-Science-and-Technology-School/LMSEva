@@ -180,6 +180,8 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
     window.addEventListener('qstss_self_development_updated', triggerDebouncedSync);
     window.addEventListener('qstss_events_meetings_updated', triggerDebouncedSync);
     window.addEventListener('qstss_distance_learning_updated', triggerDebouncedSync);
+    window.addEventListener('qstss_pd_plan_updated', triggerDebouncedSync);
+    window.addEventListener('qstss_operational_plan_updated', triggerDebouncedSync);
     window.addEventListener('storage', triggerDebouncedSync);
 
     return () => {
@@ -188,6 +190,8 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
       window.removeEventListener('qstss_self_development_updated', triggerDebouncedSync);
       window.removeEventListener('qstss_events_meetings_updated', triggerDebouncedSync);
       window.removeEventListener('qstss_distance_learning_updated', triggerDebouncedSync);
+      window.removeEventListener('qstss_pd_plan_updated', triggerDebouncedSync);
+      window.removeEventListener('qstss_operational_plan_updated', triggerDebouncedSync);
       window.removeEventListener('storage', triggerDebouncedSync);
     };
   }, [reportYear, semesterKey, runLiveSync]);
@@ -1118,6 +1122,51 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
               </div>
             ))}
           </div>
+
+          {/* ─── EXECUTIVE SUMMARY (SECTION 00) ──────────────────────────────── */}
+          {current.executiveSummary && (
+            <div style={{ ...cardStyle, borderRight: '5px solid #7A1E3A', background: 'linear-gradient(135deg, #FFFFFF 0%, #FAF5F6 100%)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                <span style={{ background: '#7A1E3A', color: '#fff', fontWeight: 900, fontSize: '0.9rem', padding: '0.2rem 0.65rem', borderRadius: '8px' }}>00</span>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#7A1E3A' }}>الملخص التنفيذي</h2>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748B', fontWeight: 700 }}>{current.executiveSummary.subtitle}</p>
+                </div>
+              </div>
+              <p style={{ margin: '0 0 0.9rem', fontSize: '0.84rem', color: '#1E293B', lineHeight: 1.8, fontWeight: 600, background: '#fff', padding: '0.75rem 1rem', borderRadius: '10px', borderRight: '3px solid #C59B27', border: '1px solid #EED6DD' }}>
+                {current.executiveSummary.overviewParagraph}
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.6rem', marginBottom: '0.8rem' }}>
+                {[
+                  { v: `${stats.selfDevHours}`, l: 'ساعة تطوير ذاتي للمنسق', s: `${current.basicInfo.selfDevTopics.length} برامج وشهادات دولية` },
+                  { v: `${current.executiveSummary.classPointCertifiedCount}`, l: 'معلماً حاصلاً على شهادة', s: 'ClassPoint Certified Educator' },
+                  { v: `${current.executiveSummary.meeeCertifiedCount}`, l: 'معلماً حاصلاً على شهادة', s: 'Microsoft Educator Expert' },
+                  { v: `${sumMonthlyRow(current.studentsDev.monthlyBeneficiaries, semesterKey)}`, l: 'حضوراً طلابياً في الورش', s: `${current.studentsDev.workshops.length} ورش إثرائية` },
+                  { v: `${sumMonthlyRow(current.parentsDev.monthlyBeneficiaries, semesterKey)}`, l: 'ولي أمر مستفيد', s: `${current.parentsDev.workshops.length} ورشة توعوية` },
+                  { v: `${current.staffDev.teacherWorkshops.reduce((s, w) => s + (Number(w.attendees) || 0), 0)}`, l: 'حضوراً للمعلمين', s: `${current.staffDev.teacherWorkshops.length} ورش × ${current.staffDev.totalTeachers} معلماً` },
+                ].map(item => (
+                  <div key={item.l + item.s} style={{ background: '#F9F2F4', border: '1px solid #EED6DD', borderRadius: '10px', padding: '0.65rem', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#7A1E3A', lineHeight: 1.1 }}>{item.v}</div>
+                    <div style={{ fontSize: '0.73rem', fontWeight: 800, color: '#0F2044', marginTop: '0.15rem' }}>{item.l}</div>
+                    <div style={{ fontSize: '0.66rem', color: '#64748B', fontWeight: 600 }}>{item.s}</div>
+                  </div>
+                ))}
+              </div>
+              {current.executiveSummary.highlights?.length > 0 && (
+                <div style={{ background: '#FDF9EE', border: '1px solid #EFE2BD', borderRadius: '10px', padding: '0.75rem 1rem' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#7A1E3A', marginBottom: '0.4rem' }}>★ أبرز الإنجازات</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.35rem 1rem' }}>
+                    {current.executiveSummary.highlights.map((h, i) => (
+                      <div key={i} style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1E293B', display: 'flex', gap: '0.4rem', alignItems: 'flex-start' }}>
+                        <span style={{ color: '#C59B27', fontWeight: 900 }}>★</span>
+                        <span>{h}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ─── SECTION FILTER TABS ─────────────────────────────────────────── */}
           <div
@@ -2579,8 +2628,147 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
                   </div>
                 </div>
               </div>
+
+              {/* QES Comprehensive Semester Metrics */}
+              {current.qesSemesterMetrics && (
+                <div style={{ marginTop: '1rem', background: '#FAF5F6', border: '1px solid #EED6DD', borderRadius: '12px', padding: '0.9rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#7A1E3A', marginBottom: '0.55rem' }}>
+                    📊 مؤشرات التقرير الشامل الفصلي لنظام قطر للتعليم
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
+                    {[
+                      { l: 'المواد المفعّلة', v: current.qesSemesterMetrics.activeSubjectsAndTeachers, c: '#0F2044' },
+                      { l: 'التقييمات المسندة', v: current.qesSemesterMetrics.assignedAssessments, c: '#7A1E3A' },
+                      { l: 'التسليمات', v: current.qesSemesterMetrics.submissions, c: '#0284C7' },
+                      { l: 'نسبة الحل', v: current.qesSemesterMetrics.completionRate, c: '#0369A1' },
+                      { l: 'نسبة التصحيح', v: current.qesSemesterMetrics.gradingRate, c: '#059669' },
+                      { l: 'مشاركة لوحة الصدارة', v: current.qesSemesterMetrics.leaderboardParticipation, c: '#B45309' },
+                    ].map(m => (
+                      <div key={m.l} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '9px', padding: '0.6rem', textAlign: 'center' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>{m.l}</div>
+                        <div style={{ fontSize: '0.95rem', fontWeight: 900, color: m.c, marginTop: '0.2rem' }}>{m.v}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Recognition Details */}
+              {current.narratives?.recognitionDetails?.length ? (
+                <div style={{ marginTop: '0.9rem', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '0.8rem 1rem' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#92400E', marginBottom: '0.35rem' }}>🏅 تفاصيل وشواهد التحفيز والتكريم</div>
+                  <ul style={{ margin: 0, padding: '0 1.2rem 0 0', fontSize: '0.8rem', color: '#78350F', lineHeight: 1.75, fontWeight: 600 }}>
+                    {current.narratives.recognitionDetails.map((d, i) => <li key={i}>{d}</li>)}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           )}
+
+          {/* ─── IMPACT MEASUREMENT, 14 MODEL LESSONS & CLASSDOJO ──────────── */}
+          {(current.impactMeasurement || current.modelLessonsByMonth?.length || current.classDojoStats) && (
+            <div style={cardStyle}>
+              <div style={{ ...sectionHeaderStyle, background: 'linear-gradient(135deg, #7A1E3A 0%, #9E2A4D 100%)' }}>
+                <div style={{ fontWeight: 900, fontSize: '1rem' }}>📈 مؤشرات قياس الأثر، الحصص النموذجية، و ClassDojo</div>
+                <span style={{ fontSize: '0.74rem', color: '#FDE68A', fontWeight: 700 }}>شواهد موثقة لـ {semCfg.label}</span>
+              </div>
+
+              {current.impactMeasurement && (
+                <div style={{ background: '#FAF7F8', border: '1px solid #EED6DD', borderRadius: '11px', padding: '0.9rem 1rem', marginBottom: '0.9rem' }}>
+                  <div style={{ fontSize: '0.88rem', fontWeight: 900, color: '#7A1E3A', marginBottom: '0.2rem' }}>{current.impactMeasurement.title}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, marginBottom: '0.7rem' }}>{current.impactMeasurement.subtitle}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {current.impactMeasurement.rows.map(row => (
+                      <div key={row.id} style={{ display: 'grid', gridTemplateColumns: '155px 1fr 1fr 68px', gap: '0.6rem', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F2044' }}>{row.groupLabel}</span>
+                        <div style={{ background: '#E2E8F0', borderRadius: '6px', height: '20px', position: 'relative', overflow: 'hidden' }}>
+                          <div style={{ background: '#94A3B8', width: `${Math.min(100, row.prePercent)}%`, height: '100%' }} />
+                          <span style={{ position: 'absolute', right: '6px', top: 0, lineHeight: '20px', fontSize: '0.7rem', fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}>قبل: {row.prePercent.toFixed(1)}%</span>
+                        </div>
+                        <div style={{ background: '#E2E8F0', borderRadius: '6px', height: '20px', position: 'relative', overflow: 'hidden' }}>
+                          <div style={{ background: '#1F6E8C', width: `${Math.min(100, row.postPercent)}%`, height: '100%' }} />
+                          <span style={{ position: 'absolute', right: '6px', top: 0, lineHeight: '20px', fontSize: '0.7rem', fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}>بعد: {row.postPercent.toFixed(1)}%</span>
+                        </div>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 900, color: '#059669', textAlign: 'center', direction: 'ltr' }}>+{row.deltaPoints.toFixed(1)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {current.modelLessonsByMonth?.length ? (
+                <div style={{ marginBottom: '0.9rem' }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 900, color: '#0F2044', marginBottom: '0.45rem' }}>
+                    💻 الحصص النموذجية للتعليم الإلكتروني ({current.modelLessonsByMonth.reduce((s, r) => s + r.count, 0)} حصة موثّقة)
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ ...thStyle, width: '90px', background: '#7A1E3A' }}>الشهر</th>
+                          <th style={{ ...thStyle, width: '90px', background: '#7A1E3A' }}>عدد الحصص</th>
+                          <th style={{ ...thStyle, background: '#7A1E3A' }}>المعلمون المنفذون</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {current.modelLessonsByMonth.map(r => (
+                          <tr key={r.month} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                            <td style={{ padding: '0.55rem', textAlign: 'center', fontWeight: 800, color: '#7A1E3A' }}>{r.month}</td>
+                            <td style={{ padding: '0.55rem', textAlign: 'center', fontWeight: 900 }}>{r.count}</td>
+                            <td style={{ padding: '0.55rem 0.8rem', direction: 'ltr', textAlign: 'left', fontWeight: 700, color: '#0F2044' }}>{r.teachers}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
+              {current.classDojoStats && (
+                <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '11px', padding: '0.85rem 1rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#0369A1', marginBottom: '0.5rem' }}>
+                    🌟 مؤشرات ClassDojo حتى {current.classDojoStats.asOfDate} ({current.classDojoStats.sectionsLabel})
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.55rem', marginBottom: '0.5rem' }}>
+                    <div style={{ background: '#fff', borderRadius: '8px', padding: '0.55rem', textAlign: 'center', border: '1px solid #BAE6FD' }}>
+                      <div style={{ fontSize: '0.69rem', color: '#64748B', fontWeight: 700 }}>الطلبة المتابَعون</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#0F2044' }}>{current.classDojoStats.trackedStudents} طالباً</div>
+                    </div>
+                    <div style={{ background: '#fff', borderRadius: '8px', padding: '0.55rem', textAlign: 'center', border: '1px solid #A7F3D0' }}>
+                      <div style={{ fontSize: '0.69rem', color: '#64748B', fontWeight: 700 }}>النقاط الإيجابية</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#059669' }}>{current.classDojoStats.positivePoints.toLocaleString('en-US')}</div>
+                    </div>
+                    <div style={{ background: '#fff', borderRadius: '8px', padding: '0.55rem', textAlign: 'center', border: '1px solid #FDE68A' }}>
+                      <div style={{ fontSize: '0.69rem', color: '#64748B', fontWeight: 700 }}>نقاط تحتاج تحسيناً</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#B45309' }}>{current.classDojoStats.needsWorkPoints.toLocaleString('en-US')}</div>
+                    </div>
+                    <div style={{ background: '#fff', borderRadius: '8px', padding: '0.55rem', textAlign: 'center', border: '1px solid #EED6DD' }}>
+                      <div style={{ fontSize: '0.69rem', color: '#64748B', fontWeight: 700 }}>نسبة السلوك الإيجابي</div>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#7A1E3A' }}>{current.classDojoStats.positiveRate}</div>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#334155', fontWeight: 600 }}>
+                    <strong style={{ color: '#0369A1' }}>المهارات المرصودة:</strong> {current.classDojoStats.observedSkills}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ─── SECTION 07: RECOMMENDATIONS & NEXT SEMESTER PLAN ────────────── */}
+          {current.recommendations?.length ? (
+            <div style={{ ...cardStyle, borderRight: '5px solid #C59B27' }}>
+              <div style={{ ...sectionHeaderStyle, background: 'linear-gradient(135deg, #0F2044 0%, #7A1E3A 100%)' }}>
+                <div style={{ fontWeight: 900, fontSize: '1rem' }}>🎯 سابعاً (07): التوصيات وخطة الفصل القادم</div>
+                <span style={{ fontSize: '0.74rem', color: '#FDE68A', fontWeight: 700 }}>أولويات مقترحة بناءً على نتائج {semCfg.label}</span>
+              </div>
+              <ol style={{ margin: 0, padding: '0 1.4rem 0 0', fontSize: '0.84rem', color: '#0F2044', fontWeight: 700, lineHeight: 2 }}>
+                {current.recommendations.map((rec, i) => (
+                  <li key={i}>{rec}</li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
         </>
       )}
 

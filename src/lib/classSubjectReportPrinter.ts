@@ -12,6 +12,7 @@ import {
   NOVEMBER_SECTIONS_LMS_STATS,
   NOVEMBER_SUBJECTS_LMS_STATS,
 } from './data';
+import { openLetterheadPrintWindow } from './letterhead';
 
 interface PrintReportOptions {
   monthName?: string;
@@ -373,13 +374,7 @@ const COMMON_SIGNATURES_HTML = `
 `;
 
 function openA3PrintWindow(title: string, bodyContent: string) {
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('يرجى السماح بالنوافذ المنبثقة لطباعة التقرير.');
-    return;
-  }
-
-  printWindow.document.write(`
+  const html = `
     <!DOCTYPE html>
     <html dir="rtl" lang="ar">
       <head>
@@ -403,8 +398,8 @@ function openA3PrintWindow(title: string, bodyContent: string) {
         </script>
       </body>
     </html>
-  `);
-  printWindow.document.close();
+  `;
+  openLetterheadPrintWindow(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

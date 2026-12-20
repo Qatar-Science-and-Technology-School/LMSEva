@@ -11,6 +11,7 @@ import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
 import { type Teacher, type Department, resolveTeacherDepartment, getDepartmentStaffCount } from '@/lib/data';
 import { getDocument, setSingleDocument, COLLECTIONS } from '@/lib/firestoreDb';
+import { useLiveDataSync } from '@/lib/useLiveDataSync';
 
 interface MeeeRecord {
   id: string;
@@ -596,6 +597,20 @@ export default function PDPlanTab({
     return () => { isMounted = false; };
   }, []);
 
+  useLiveDataSync(() => {
+    getDocument<{ customRows?: PlanRow[]; deletedRowIds?: string[] }>(COLLECTIONS.pdPlan, 'plan_edits')
+      .then(cloudData => {
+        if (!cloudData) return;
+        if (Array.isArray(cloudData.customRows)) {
+          setCustomRows(cloudData.customRows);
+        }
+        if (Array.isArray(cloudData.deletedRowIds)) {
+          setDeletedRowIds(cloudData.deletedRowIds);
+        }
+      })
+      .catch(() => {});
+  }, { collections: ['pd_plan'], debounceMs: 500 });
+
   const stripHeavyRefs = (rows: PlanRow[] | null): PlanRow[] | null => {
     if (!rows) return null;
     return rows.map(({ reportWorkshop, individualRecord, ...rest }) => rest);
@@ -611,6 +626,7 @@ export default function PDPlanTab({
           localStorage.removeItem('qstss_custom_pd_plan_2627');
         }
         localStorage.setItem('qstss_deleted_plan_row_ids', JSON.stringify(updatedDeletedIds));
+        window.dispatchEvent(new CustomEvent('qstss_pd_plan_updated', { detail: { timestamp: Date.now() } }));
       }
       setSingleDocument(COLLECTIONS.pdPlan, 'plan_edits', {
         customRows: lightRows,
@@ -1976,12 +1992,12 @@ export default function PDPlanTab({
           }
 
           body, html {
-            background: #ffffff !important;
+            background: transparent !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             font-size: 9.5pt !important;
             margin: 0 !important;
-            padding: 10mm 12mm !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
           }
 

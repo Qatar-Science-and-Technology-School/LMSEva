@@ -13,6 +13,7 @@ import {
   STATUS_CONFIG,
   sortTeacherDistanceLessons,
 } from './distanceLearningData';
+import { injectOfficialLetterhead } from './letterhead';
 
 interface PrintReportOptions {
   title?: string;
@@ -393,7 +394,7 @@ export function printComprehensiveDistanceLearningReport(
   const printWindow = window.open('', '_blank', 'width=1400,height=900');
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true }));
     printWindow.document.close();
   } else {
     window.print();
@@ -731,7 +732,7 @@ export function printStudentDistanceLearningCertificate(
   const printWindow = window.open('', '_blank', 'width=1000,height=900');
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'portrait', paperSize: 'A4', singlePage: true, hideInlineLogos: true }));
     printWindow.document.close();
   } else {
     window.print();
@@ -1014,7 +1015,15 @@ export function printTeacherDistanceLessonsScheduleReport(
   const printWindow = window.open('', '_blank', 'width=1150,height=850');
   if (printWindow) {
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(injectOfficialLetterhead(html, {
+      orientation: 'portrait',
+      paperSize: 'A4',
+      singlePage: true,
+      hideInlineLogos: true,
+      topMm: 30,
+      bottomMm: 27,
+      sideMm: 9,
+    }));
     printWindow.document.close();
   } else {
     window.print();

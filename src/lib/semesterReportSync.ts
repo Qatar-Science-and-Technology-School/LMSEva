@@ -100,12 +100,14 @@ const MONTH_NUMBER_TO_KEY: Record<number, string> = {
   9: 'september',
   10: 'october',
   11: 'november',
+  12: 'december',
 };
 
 const MONTH_TEXT_PATTERNS: { key: string; patterns: string[] }[] = [
   { key: 'september', patterns: ['سبتمبر', 'أيلول', 'ايلول', 'september', 'sept', 'sep'] },
   { key: 'october', patterns: ['أكتوبر', 'اكتوبر', 'تشرين الأول', 'تشرين الاول', 'october', 'oct'] },
   { key: 'november', patterns: ['نوفمبر', 'تشرين الثاني', 'november', 'nov'] },
+  { key: 'december', patterns: ['ديسمبر', 'كانون الأول', 'كانون الاول', 'december', 'dec'] },
   { key: 'january', patterns: ['يناير', 'كانون الثاني', 'january', 'jan'] },
   { key: 'february', patterns: ['فبراير', 'شباط', 'february', 'feb'] },
   { key: 'march', patterns: ['مارس', 'آذار', 'اذار', 'march', 'mar'] },
@@ -251,10 +253,10 @@ function classifyWorkshopCategory(w: any, bucket: WorkshopAudienceBucket): strin
 }
 
 // Baseline seed cutoff for official S1 2026-2027 PDF report:
-// Pre-seeded historical records created before the official PDF report was uploaded (Dec 8, 2026)
-// are already summarized in the official PDF. Any NEW entry added after that (or ANY entry in S2 / other years)
+// Pre-seeded historical records created before the official 13-page report was uploaded (Dec 20, 2026)
+// are already summarized in the official report. Any NEW entry added after that (or ANY entry in S2 / other years)
 // is automatically synced into the report in real time!
-const S1_2627_BASELINE_CUTOFF_MS = Date.parse('2026-12-08T06:00:00Z');
+const S1_2627_BASELINE_CUTOFF_MS = Date.parse('2026-12-20T19:00:00Z');
 
 function isPreSeededS1Record(record: any, idPrefixes: string[]): boolean {
   const id = String(record?.id || '');

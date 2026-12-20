@@ -23,7 +23,23 @@ interface OfficialHeaderProps {
 }
 
 export function ReportLetterheadBackground({ orientation = 'landscape' }: { orientation?: 'landscape' | 'portrait' }) {
-  return null;
+  return (
+    <img
+      src={orientation === 'portrait' ? '/letterhead-portrait.png' : '/letterhead-landscape.png'}
+      alt=""
+      className="print-only"
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100vw',
+        height: '100vh',
+        objectFit: 'fill',
+        zIndex: 0,
+        pointerEvents: 'none',
+      }}
+    />
+  );
 }
 
 export function OfficialReportHeader({ title, subtitle, hideLogos = false }: OfficialHeaderProps & { hideLogos?: boolean }) {
@@ -47,9 +63,9 @@ export function OfficialReportHeader({ title, subtitle, hideLogos = false }: Off
         background: 'linear-gradient(90deg, transparent 0%, #0284C7 50%, transparent 100%)' 
       }} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1.25rem' }}>
-        {/* Ministry Logo Right */}
-        <div style={{ textAlign: 'right', flexShrink: 0, width: '165px' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1.25rem' }}>
+        {/* Ministry Logo Right (hidden in print because official letterhead already carries it) */}
+        <div className="no-print" style={{ textAlign: 'right', flexShrink: 0, width: '165px' }}>
           <img 
             src="/ministry-logo.png" 
             alt="وزارة التربية والتعليم والتعليم العالي" 
@@ -105,8 +121,8 @@ export function OfficialReportHeader({ title, subtitle, hideLogos = false }: Off
           )}
         </div>
 
-        {/* School Logo Left */}
-        <div style={{ textAlign: 'left', flexShrink: 0, width: '165px' }}>
+        {/* School Logo Left (hidden in print because official letterhead already carries it) */}
+        <div className="no-print" style={{ textAlign: 'left', flexShrink: 0, width: '165px' }}>
           <img 
             src="/school-logo.png" 
             alt="مدرسة قطر للعلوم والتكنولوجيا" 

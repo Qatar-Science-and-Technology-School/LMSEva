@@ -63,6 +63,7 @@ import {
   Bar,
 } from 'recharts';
 import PrintHeader from '@/components/PrintHeader';
+import { injectOfficialLetterhead } from '@/lib/letterhead';
 
 export type TeacherProfileTab =
   | 'overview'
@@ -749,7 +750,7 @@ export default function TeacherProfilePage({
     const w = window.open('', '_blank', 'width=950,height=900');
     if (w) {
       w.document.open();
-      w.document.write(html);
+      w.document.write(injectOfficialLetterhead(html, { orientation: 'portrait', paperSize: 'A4', hideInlineLogos: true }));
       w.document.close();
     }
   };
@@ -864,7 +865,7 @@ export default function TeacherProfilePage({
     const w = window.open('', '_blank', 'width=950,height=900');
     if (w) {
       w.document.open();
-      w.document.write(html);
+      w.document.write(injectOfficialLetterhead(html, { orientation: 'portrait', paperSize: 'A4', hideInlineLogos: true }));
       w.document.close();
     }
   };

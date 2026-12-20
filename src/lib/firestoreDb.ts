@@ -200,12 +200,18 @@ export function invalidateCache(collectionName?: string) {
 
 export function notifyDataUpdated(collectionName: string) {
   if (typeof window !== 'undefined') {
+    const resolved = resolveCollectionName(collectionName);
     try {
       window.dispatchEvent(
         new CustomEvent('qstss_data_updated', {
-          detail: { collection: resolveCollectionName(collectionName), timestamp: Date.now() },
+          detail: { collection: resolved, timestamp: Date.now() },
         })
       );
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('qstss_live_sync');
+        ch.postMessage({ collection: resolved, timestamp: Date.now() });
+        ch.close();
+      }
     } catch {
       // ignore
     }

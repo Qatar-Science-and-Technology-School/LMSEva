@@ -7,6 +7,7 @@
 // مدرسة قطر للعلوم والتكنولوجيا الثانوية للبنين
 // ============================================================================
 
+import { injectOfficialLetterhead } from './letterhead';
 import {
   SEPTEMBER_2026_LMS_METRICS,
   SEPTEMBER_2026_LMS_TEACHERS,
@@ -476,7 +477,7 @@ export function printMonthlyLessonsReport(options: MonthlyPrintOptions) {
     </html>
   `;
 
-  printWindow.document.write(html);
+  printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true }));
   printWindow.document.close();
 }
 
@@ -670,7 +671,7 @@ export function printMonthlyAssessmentsReport(options: MonthlyPrintOptions) {
     </html>
   `;
 
-  printWindow.document.write(html);
+  printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true }));
   printWindow.document.close();
 }
 
@@ -870,6 +871,6 @@ export function printMonthlyTeacherEvaluationsReport(options: MonthlyPrintOption
     </html>
   `;
 
-  printWindow.document.write(html);
+  printWindow.document.write(injectOfficialLetterhead(html, { orientation: 'landscape', paperSize: 'A3', hideInlineLogos: true }));
   printWindow.document.close();
 }

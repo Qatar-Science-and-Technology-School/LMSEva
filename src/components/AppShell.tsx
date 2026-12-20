@@ -4,6 +4,8 @@ import { SCHOOL_NAME, ACADEMIC_YEARS, isSuperAdmin, isTeacherUser } from '@/lib/
 import type { User } from '@/lib/data';
 import { COLLECTIONS } from '@/lib/firestoreDb';
 import { backgroundSyncSemesterReports } from '@/lib/semesterReportSync';
+import { backgroundSyncOperationalPlan } from '@/lib/operationalPlanData';
+import { setGlobalPrintOrientation } from '@/lib/letterhead';
 import Dashboard from './pages/Dashboard';
 import TeachersPage from './pages/TeachersPage';
 import EvaluationPage from './pages/EvaluationPage';
@@ -61,36 +63,101 @@ export default function AppShell({ user, onLogout }: Props) {
   const isEnTeacher = (isTeacher || page === 'profile') && teacherLang === 'en';
   const isAdmin = isSuperAdmin(user);
 
-  // Continuous background auto-sync: whenever ANY module updates data during the semester,
-  // automatically synchronize the Semester Report in Firestore & localStorage (debounced)
+  // Continuous global background auto-sync: whenever ANY module updates data,
+  // automatically synchronize BOTH the Operational Plan AND Semester Reports (debounced & loop-safe)
   useEffect(() => {
     if (typeof window === 'undefined' || !isAdmin || isTeacher) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const handleSystemDataChange = (evt?: Event) => {
       const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
-      // Skip self-updates from semester_reports to prevent sync loops
-      if (customEvt?.detail?.collection === COLLECTIONS.semesterReports) return;
+      const col = customEvt?.detail?.collection;
+      // Skip self-updates from derived summary collections to prevent sync loops
+      if (col === COLLECTIONS.semesterReports || col === COLLECTIONS.operationalPlan) return;
 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        backgroundSyncOperationalPlan(selectedYear).catch(() => {});
         backgroundSyncSemesterReports(selectedYear).catch(() => {});
       }, 1500);
     };
 
-    window.addEventListener('qstss_data_updated', handleSystemDataChange);
-    window.addEventListener('qstss_self_development_updated', handleSystemDataChange);
-    window.addEventListener('qstss_events_meetings_updated', handleSystemDataChange);
-    window.addEventListener('qstss_distance_learning_updated', handleSystemDataChange);
+    const events = [
+      'qstss_data_updated',
+      'qstss_self_development_updated',
+      'qstss_events_meetings_updated',
+      'qstss_distance_learning_updated',
+      'qstss_pd_plan_updated',
+    ];
+    events.forEach(ev => window.addEventListener(ev, handleSystemDataChange));
 
     return () => {
       if (timer) clearTimeout(timer);
-      window.removeEventListener('qstss_data_updated', handleSystemDataChange);
-      window.removeEventListener('qstss_self_development_updated', handleSystemDataChange);
-      window.removeEventListener('qstss_events_meetings_updated', handleSystemDataChange);
-      window.removeEventListener('qstss_distance_learning_updated', handleSystemDataChange);
+      events.forEach(ev => window.removeEventListener(ev, handleSystemDataChange));
     };
   }, [isAdmin, isTeacher, selectedYear]);
+
+  // Automatic official school letterhead orientation detection (Portrait vs Landscape, A4 vs A3)
+  const defaultPrintOrientation: 'portrait' | 'landscape' =
+    !isTeacher &&
+    (page === 'evaluation' ||
+      page === 'reports' ||
+      page === 'operational_plan' ||
+      page === 'professional_development' ||
+      page === 'class_analysis' ||
+      page === 'model_lessons' ||
+      page === 'elearning_sms' ||
+      page === 'distance_learning' ||
+      page === 'events_meetings')
+      ? 'landscape'
+      : 'portrait';
+
+  const defaultPrintPaper: 'A4' | 'A3' =
+    !isTeacher &&
+    (page === 'evaluation' ||
+      page === 'reports' ||
+      page === 'operational_plan' ||
+      page === 'professional_development')
+      ? 'A3'
+      : 'A4';
+
+  useEffect(() => {
+    setGlobalPrintOrientation(defaultPrintOrientation, defaultPrintPaper);
+    const img = document.getElementById('global-print-letterhead-bg') as HTMLImageElement | null;
+    if (img) {
+      img.src =
+        defaultPrintOrientation === 'landscape'
+          ? '/letterhead-landscape.png'
+          : '/letterhead-portrait.png';
+    }
+  }, [defaultPrintOrientation, defaultPrintPaper]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncOrientationBeforePrint = () => {
+      // Inspect active embedded <style> tags on the page to match exact @page size/orientation
+      let orient: 'portrait' | 'landscape' = defaultPrintOrientation;
+      let paper: 'A4' | 'A3' = defaultPrintPaper;
+      const styles = Array.from(document.querySelectorAll('main style')).map(s => s.textContent || '').join('\n');
+      if (/@page\s*\{[^}]*landscape/i.test(styles) || document.querySelector('.landscape-report-sheet')) {
+        orient = 'landscape';
+      } else if (/@page\s*\{[^}]*portrait/i.test(styles)) {
+        orient = 'portrait';
+      }
+      if (/@page\s*\{[^}]*A3/i.test(styles)) {
+        paper = 'A3';
+      } else if (/@page\s*\{[^}]*A4/i.test(styles)) {
+        paper = 'A4';
+      }
+      setGlobalPrintOrientation(orient, paper);
+      const img = document.getElementById('global-print-letterhead-bg') as HTMLImageElement | null;
+      if (img) {
+        img.src = orient === 'landscape' ? '/letterhead-landscape.png' : '/letterhead-portrait.png';
+      }
+    };
+    window.addEventListener('beforeprint', syncOrientationBeforePrint);
+    return () => window.removeEventListener('beforeprint', syncOrientationBeforePrint);
+  }, [defaultPrintOrientation, defaultPrintPaper]);
 
   const nav: { id: Page; label: string; icon: string; show: boolean }[] = [
     { id:'dashboard',  label:'لوحة المؤشرات',  icon:'📊', show:!isTeacher },
@@ -135,6 +202,13 @@ export default function AppShell({ user, onLogout }: Props) {
 
   return (
     <div className="app-shell" style={{ display:'flex', height:'100vh', overflow:'hidden', direction: isTeacher && isEnTeacher ? 'ltr' : 'rtl' }}>
+      {/* Global Official School Letterhead Background (printed on every page for all in-page window.print() reports) */}
+      <img
+        id="global-print-letterhead-bg"
+        className="print-only global-print-letterhead-bg"
+        src={defaultPrintOrientation === 'landscape' ? '/letterhead-landscape.png' : '/letterhead-portrait.png'}
+        alt=""
+      />
       {/* Sidebar */}
       <aside className="no-print" style={{
         width: sidebarOpen ? '250px' : '60px',
@@ -345,41 +419,55 @@ export default function AppShell({ user, onLogout }: Props) {
           </div>
         </header>
 
-        {/* Page content */}
+        {/* Page content wrapped in transparent screen / repeating-margin print letterhead table */}
         <main style={{ flex:1, overflow:'auto' }}>
-          {isTeacher ? (
-            <TeacherProfilePage
-              teacherId={user.teacherId || selectedTeacherId || ''}
-              currentUser={user}
-              onBack={() => {}}
-              selectedYear={selectedYear}
-              activeTabProp={teacherPortalTab}
-              onTabChange={setTeacherPortalTab}
-              isTeacherPortal={true}
-              langProp={teacherLang}
-              onLangChange={handleToggleTeacherLang}
-            />
-          ) : (
-            <>
-              {page === 'dashboard'  && <Dashboard  currentUser={user} onViewTeacher={goProfile} onNavigate={setPage} selectedYear={selectedYear} />}
-              {page === 'operational_plan' && <OperationalPlanPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} />}
-              {page === 'teachers'   && <TeachersPage currentUser={user} onViewTeacher={goProfile} selectedYear={selectedYear} />}
-              {page === 'evaluation' && <EvaluationPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
-              {page === 'class_analysis' && <ClassSubjectAnalysisPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
-              {page === 'model_lessons' && <ModelLessonsEvaluationPage currentUser={user} selectedYear={selectedYear} />}
-              {page === 'events_meetings' && <EventsMeetingsPage currentUser={user} selectedYear={selectedYear} />}
-              {page === 'distance_learning' && <DistanceLearningPage currentUser={user} selectedYear={selectedYear} />}
-              {page === 'profile'    && selectedTeacherId && <TeacherProfilePage teacherId={selectedTeacherId} currentUser={user} onBack={() => setPage('teachers')} selectedYear={selectedYear} langProp={teacherLang} onLangChange={handleToggleTeacherLang} />}
-              {page === 'takreem'    && <TakreemPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
-              {page === 'analytics'  && <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
-              {page === 'reports'    && <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />}
-              {page === 'semester_report' && <SemesterReportPage currentUser={user} selectedYear={selectedYear} />}
-              {page === 'achievements' && <AchievementsPage currentUser={user} onNavigate={setPage} selectedYear={selectedYear} />}
-              {page === 'professional_development' && <ProfessionalDevelopmentPage currentUser={user} selectedYear={selectedYear} onViewTeacher={goProfile} />}
-              {page === 'elearning_sms' && <ElearningSmsPage currentUser={user} selectedYear={selectedYear} />}
-              {page === 'settings'   && isAdmin && <SettingsPage currentUser={user} />}
-            </>
-          )}
+          <table className="global-print-lh-table" role="presentation">
+            <thead>
+              <tr><td className="global-lh-top" /></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="global-lh-content">
+                  {isTeacher ? (
+                    <TeacherProfilePage
+                      teacherId={user.teacherId || selectedTeacherId || ''}
+                      currentUser={user}
+                      onBack={() => {}}
+                      selectedYear={selectedYear}
+                      activeTabProp={teacherPortalTab}
+                      onTabChange={setTeacherPortalTab}
+                      isTeacherPortal={true}
+                      langProp={teacherLang}
+                      onLangChange={handleToggleTeacherLang}
+                    />
+                  ) : (
+                    <>
+                      {page === 'dashboard'  && <Dashboard  currentUser={user} onViewTeacher={goProfile} onNavigate={setPage} selectedYear={selectedYear} />}
+                      {page === 'operational_plan' && <OperationalPlanPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} />}
+                      {page === 'teachers'   && <TeachersPage currentUser={user} onViewTeacher={goProfile} selectedYear={selectedYear} />}
+                      {page === 'evaluation' && <EvaluationPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
+                      {page === 'class_analysis' && <ClassSubjectAnalysisPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
+                      {page === 'model_lessons' && <ModelLessonsEvaluationPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'events_meetings' && <EventsMeetingsPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'distance_learning' && <DistanceLearningPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'profile'    && selectedTeacherId && <TeacherProfilePage teacherId={selectedTeacherId} currentUser={user} onBack={() => setPage('teachers')} selectedYear={selectedYear} langProp={teacherLang} onLangChange={handleToggleTeacherLang} />}
+                      {page === 'takreem'    && <TakreemPage currentUser={user} selectedYear={selectedYear} onNavigateToPage={(p) => setPage(p as Page)} />}
+                      {page === 'analytics'  && <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
+                      {page === 'reports'    && <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />}
+                      {page === 'semester_report' && <SemesterReportPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'achievements' && <AchievementsPage currentUser={user} onNavigate={setPage} selectedYear={selectedYear} />}
+                      {page === 'professional_development' && <ProfessionalDevelopmentPage currentUser={user} selectedYear={selectedYear} onViewTeacher={goProfile} />}
+                      {page === 'elearning_sms' && <ElearningSmsPage currentUser={user} selectedYear={selectedYear} />}
+                      {page === 'settings'   && isAdmin && <SettingsPage currentUser={user} />}
+                    </>
+                  )}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr><td className="global-lh-bottom" /></tr>
+            </tfoot>
+          </table>
         </main>
       </div>
     </div>
