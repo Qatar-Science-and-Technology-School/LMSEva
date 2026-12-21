@@ -5,6 +5,7 @@
 // =============================================================================
 import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
 import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
+import { enrichEventMeeting } from './pdEventsEnrichment';
 
 export type EventCategory = 'اجتماع' | 'فعالية' | 'زيارة' | 'ورشة' | 'مسابقة' | 'مهمة';
 
@@ -55,6 +56,9 @@ export interface EventMeetingItem {
   organizer: string;             // الجهة المنظمة / المنسق المسؤول
   agenda?: string[];             // جدول الأعمال / المحاور
   outcomes?: string[];           // المخرجات والقرارات والتوصيات
+  recommendations?: string[];    // التوصيات المعتمدة
+  impact?: string;               // قياس الأثر ومؤشرات التحقق
+  followUpPlan?: string;         // خطة وآلية المتابعة
   status: EventStatus;           // منفذة / مكتملة / قادمة / جارية / بحاجة لتأكيد / مؤجلة
   notes?: string;                // ملاحظات إضافية
   academicYear: string;          // العام الدراسي e.g. "2026-2027"
@@ -777,7 +781,8 @@ if (typeof window !== 'undefined' && isPrimarySemester1()) {
   try {
     getCollection<EventMeetingItem>(COLLECTIONS.eventsMeetings).then(cloudItems => {
       if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_events_meetings') !== '1') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cloudItems));
+        const enrichedCloud = cloudItems.map(enrichEventMeeting);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(enrichedCloud));
         window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated'));
       }
     }).catch(() => {});
@@ -792,7 +797,9 @@ export function loadEventsMeetings(): EventMeetingItem[] {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        if (parsed.length > 0 || !isPrimarySemester1()) return parsed;
+        if (parsed.length > 0 || !isPrimarySemester1()) {
+          return isPrimarySemester1() ? parsed.map(enrichEventMeeting) : parsed.map(enrichEventMeeting);
+        }
       }
     }
   } catch (err) {
@@ -800,11 +807,12 @@ export function loadEventsMeetings(): EventMeetingItem[] {
   }
   if (!isPrimarySemester1()) return [];
   // If not found or outdated mock data, save initial official data (S1 2026-2027 only)
+  const enrichedInitial = INITIAL_EVENTS_MEETINGS.map(enrichEventMeeting);
   try {
-    localStorage.setItem(key, JSON.stringify(INITIAL_EVENTS_MEETINGS));
-    saveCollection(COLLECTIONS.eventsMeetings, INITIAL_EVENTS_MEETINGS).catch(() => {});
+    localStorage.setItem(key, JSON.stringify(enrichedInitial));
+    saveCollection(COLLECTIONS.eventsMeetings, enrichedInitial).catch(() => {});
   } catch (e) {}
-  return INITIAL_EVENTS_MEETINGS;
+  return enrichedInitial;
 }
 
 export function saveEventsMeetings(items: EventMeetingItem[]): void {

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { User, isSuperAdmin } from '@/lib/data';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
+import { enrichEventMeeting } from '@/lib/pdEventsEnrichment';
 import {
   EventMeetingItem,
   EventCategory,
@@ -659,6 +660,9 @@ export default function EventsMeetingsPage({
       'أهداف الفعالية / الاجتماع': (it.objectives || []).join(' | '),
       'محاور جدول الأعمال': (it.agenda || []).join(' | '),
       'أبرز المخرجات والقرارات': (it.outcomes || []).join(' | '),
+      'التوصيات المعتمدة': (enrichEventMeeting(it).recommendations || []).join(' | '),
+      'قياس الأثر ومؤشرات التحقق': enrichEventMeeting(it).impact || '-',
+      'خطة المتابعة': enrichEventMeeting(it).followUpPlan || '-',
       'الحالة': it.status,
       'ملاحظات': it.notes || '-',
       'العام الدراسي': it.academicYear,
@@ -2984,7 +2988,7 @@ export default function EventsMeetingsPage({
                 <div style={{ background: '#F0FDF4', border: '1.5px solid #BBF7D0', borderRadius: '10px', padding: '1rem' }}>
                   <h4 style={{ fontSize: '0.95rem', fontWeight: 900, color: '#166534', margin: '0 0 0.6rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <CheckCircle2 size={16} color="#16A34A" />
-                    <span>المخرجات والقرارات والتوصيات المعتمدة:</span>
+                    <span>المخرجات والقرارات المعتمدة:</span>
                   </h4>
                   <ul style={{ margin: 0, paddingRight: '1.25rem', fontSize: '0.82rem', color: '#166534', lineHeight: 1.6 }}>
                     {viewingItem.outcomes.map((out, i) => (
@@ -2993,6 +2997,26 @@ export default function EventsMeetingsPage({
                   </ul>
                 </div>
               )}
+
+              {/* Recommendations, Impact & Follow-Up */}
+              {(() => {
+                const enriched = enrichEventMeeting(viewingItem);
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem' }}>
+                    <div style={{ background: '#FFFBEB', border: '1.5px solid #FDE68A', borderRadius: '10px', padding: '0.9rem' }}>
+                      <h4 style={{ fontSize: '0.9rem', fontWeight: 900, color: '#92400E', margin: '0 0 0.45rem' }}>💡 التوصيات المعتمدة:</h4>
+                      <ul style={{ margin: 0, paddingRight: '1.2rem', fontSize: '0.8rem', color: '#78350F', lineHeight: 1.55 }}>
+                        {(enriched.recommendations || []).map((rec, i) => <li key={i}>{rec}</li>)}
+                      </ul>
+                    </div>
+                    <div style={{ background: '#EFF6FF', border: '1.5px solid #BFDBFE', borderRadius: '10px', padding: '0.9rem' }}>
+                      <h4 style={{ fontSize: '0.9rem', fontWeight: 900, color: '#1E40AF', margin: '0 0 0.45rem' }}>📊 قياس الأثر والمتابعة:</h4>
+                      <p style={{ margin: '0 0 0.45rem', fontSize: '0.8rem', color: '#1E3A8A', lineHeight: 1.55 }}>{enriched.impact}</p>
+                      <p style={{ margin: 0, fontSize: '0.76rem', color: '#334155', lineHeight: 1.45 }}><strong>خطة المتابعة:</strong> {enriched.followUpPlan}</p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Signatures Preview in Modal */}
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #0F2044', paddingTop: '1rem', marginTop: '0.5rem', gap: '0.8rem', flexWrap: 'wrap' }}>

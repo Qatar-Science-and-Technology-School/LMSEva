@@ -31,6 +31,7 @@ export interface Workshop {
   objectives?: string;
   keyPoints?: string;
   recommendations?: string;
+  impact?: string; // قياس الأثر ومؤشرات التحقق
   followUpMethods?: string;
   followUpTimeline?: string;
   attendanceCount?: number;
@@ -128,6 +129,12 @@ export interface IndividualPDRecord {
   signatureImage?: string; // Base64 data URL of trainee drawn signature
   sourceFileName?: string;
   sourceType: string; // "كشف تدريب فردي مرفق" or "تقديري ذكي بناءً على بيانات النظام السابقة"
+  objectives?: string;
+  keyPoints?: string;
+  outcomes?: string;
+  recommendations?: string;
+  impact?: string;
+  followUpMethods?: string;
   notes?: string;
   originalDepartment?: string;
   createdBy: string;

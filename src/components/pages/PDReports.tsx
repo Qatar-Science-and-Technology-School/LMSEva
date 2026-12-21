@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { SCHOOL_NAME, getDeptName } from '@/lib/data';
 import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
+import { enrichWorkshop, enrichIndividualPD } from '@/lib/pdEventsEnrichment';
 import type { Workshop, IndividualPDRecord, PDAttendee } from '@/lib/pdData';
 import { extractRecordMonth, PD_MONTH_OPTIONS, parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
 import { MonthlyWorkshopsReport, MonthlyIndividualReport } from './PDMonthlyReports';
@@ -644,7 +645,8 @@ interface SingleWorkshopReportProps {
   canEdit?: boolean;
 }
 
-export function SingleWorkshopReport({ workshop, teachers = [], departments = [], onClose, onUpdateWorkshop, canEdit }: SingleWorkshopReportProps) {
+export function SingleWorkshopReport({ workshop: rawWorkshop, teachers = [], departments = [], onClose, onUpdateWorkshop, canEdit }: SingleWorkshopReportProps) {
+  const workshop = useMemo(() => enrichWorkshop(rawWorkshop as any), [rawWorkshop]);
   const [isManageAttendeesOpen, setIsManageAttendeesOpen] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [signingAttendee, setSigningAttendee] = useState<PDAttendee | null>(null);
@@ -1347,6 +1349,27 @@ export function SingleWorkshopReport({ workshop, teachers = [], departments = []
           </div>
         </div>
 
+        {/* ─── 2B. Impact Measurement & Follow-up Mechanisms ─── */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: '0.55rem', marginBottom: '0.55rem' }}>
+          <div style={{ border: '1px solid #BFDBFE', borderRadius: '8px', padding: '0.45rem 0.75rem', background: '#EFF6FF' }}>
+            <div style={{ fontWeight: 900, color: '#1E40AF', fontSize: '0.73rem', marginBottom: '0.2rem', borderBottom: '1.5px solid #93C5FD', paddingBottom: '0.15rem', fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              📊 قياس الأثر ومؤشرات التحقق:
+            </div>
+            <div style={{ fontSize: '0.67rem', color: '#1E3A8A', lineHeight: 1.48, fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              {workshop.impact}
+            </div>
+          </div>
+          <div style={{ border: '1px solid #BBF7D0', borderRadius: '8px', padding: '0.45rem 0.75rem', background: '#F0FDF4' }}>
+            <div style={{ fontWeight: 900, color: '#166534', fontSize: '0.73rem', marginBottom: '0.2rem', borderBottom: '1.5px solid #86EFAC', paddingBottom: '0.15rem', fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              🔁 آلية والمدة الزمنية للمتابعة:
+            </div>
+            <div style={{ fontSize: '0.66rem', color: '#14532D', lineHeight: 1.45, fontFamily: "'IBM Plex Sans Arabic', sans-serif" }}>
+              <div><strong>الآلية:</strong> {workshop.followUpMethods}</div>
+              <div><strong>الإطار الزمني:</strong> {workshop.followUpTimeline}</div>
+            </div>
+          </div>
+        </div>
+
         {/* ─── 3. Operational Indicators Strip ─── */}
         <div style={{
           background: '#F0F9FF',
@@ -1883,7 +1906,8 @@ interface SingleIndividualPDReportProps {
   canEdit?: boolean;
 }
 
-export function SingleIndividualPDReport({ record, onClose, canEdit }: SingleIndividualPDReportProps) {
+export function SingleIndividualPDReport({ record: rawRecord, onClose, canEdit }: SingleIndividualPDReportProps) {
+  const record = useMemo(() => enrichIndividualPD(rawRecord as any), [rawRecord]);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [currentRecord, setCurrentRecord] = useState<IndividualPDRecord>(record);
   const [isSigningOpen, setIsSigningOpen] = useState(false);
@@ -2169,27 +2193,45 @@ export function SingleIndividualPDReport({ record, onClose, canEdit }: SingleInd
 
         {/* ─── 2. Landscape Two-Column Dashboard (Pedagogical Content + Attendee Acknowledgement & Signatures) ─── */}
         <div style={{ display: 'grid', gridTemplateColumns: '45% 55%', gap: '1rem', marginBottom: '0.85rem' }}>
-          {/* Right Column: Training Content & Outcomes */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', padding: '0.75rem 0.9rem', background: '#fff' }}>
-              <h4 style={{ 
-                margin: '0 0 0.45rem', fontSize: '0.82rem', fontWeight: 900, color: '#0F2044', 
-                borderBottom: '2px solid #00B4D8', paddingBottom: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.4rem' 
-              }}>
-                <Sparkles size={14} color="#00B4D8" /> مخرجات جلسة التمكين والمهارات المقدمة:
+          {/* Right Column: Training Content, Objectives, Outcomes, Recommendations & Impact */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ border: '1px solid #BAE6FD', borderRadius: '8px', padding: '0.5rem 0.75rem', background: '#F0F9FF' }}>
+              <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.75rem', fontWeight: 900, color: '#0369A1', borderBottom: '1.5px solid #7DD3FC', paddingBottom: '0.18rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Target size={13} color="#0284C7" /> أهداف الجلسة الفردية:
               </h4>
-              <ul style={{ margin: 0, paddingRight: '1.2rem', fontSize: '0.73rem', color: '#334155', lineHeight: 1.6 }}>
-                <li>تمكين المعلم من الاستخدام المتقن للأداة الرقمية (<strong>{record.skillProvided}</strong>) وربطها بالتدريس الصفي.</li>
-                <li>تطبيق ممارسات التعليم الإلكتروني المعتمدة من وزارة التربية والتعليم والتعليم العالي.</li>
-                <li>مراجعة تفعيل نظام قطر للتعليم والمنصات التفاعلية وحل التحديات التقنية التي تواجه المعلم.</li>
-                <li>تحسين كفاءة إعداد المحتوى التعليمي التفاعلي والتقييمات الرقمية ومتابعة أداء الطلاب.</li>
-              </ul>
+              <FormattedReportPoints text={record.objectives} bulletColor="#0284C7" fontSize="0.68rem" />
+            </div>
+
+            <div style={{ border: '1px solid #E2E8F0', borderRadius: '8px', padding: '0.5rem 0.75rem', background: '#fff' }}>
+              <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.75rem', fontWeight: 900, color: '#0F2044', borderBottom: '1.5px solid #10B981', paddingBottom: '0.18rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Sparkles size={13} color="#10B981" /> ما تم التدريب عليه والمخرجات التطبيقية:
+              </h4>
+              <FormattedReportPoints text={record.keyPoints} bulletColor="#10B981" fontSize="0.67rem" />
+              {record.outcomes && (
+                <div style={{ marginTop: '0.25rem', paddingTop: '0.22rem', borderTop: '1px dashed #CBD5E1', fontSize: '0.67rem', color: '#166534' }}>
+                  <strong>المخرج المباشر:</strong> {record.outcomes}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+              <div style={{ background: '#FFFBEB', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #FDE68A' }}>
+                <span style={{ fontWeight: 900, color: '#92400E', fontSize: '0.7rem', display: 'block', marginBottom: '0.18rem' }}>💡 التوصيات:</span>
+                <FormattedReportPoints text={record.recommendations} bulletColor="#D97706" fontSize="0.65rem" />
+              </div>
+              <div style={{ background: '#EFF6FF', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #BFDBFE' }}>
+                <span style={{ fontWeight: 900, color: '#1E40AF', fontSize: '0.7rem', display: 'block', marginBottom: '0.18rem' }}>📊 قياس الأثر والمتابعة:</span>
+                <div style={{ fontSize: '0.65rem', color: '#1E3A8A', lineHeight: 1.4 }}>{record.impact}</div>
+                {record.followUpMethods && (
+                  <div style={{ marginTop: '0.18rem', fontSize: '0.63rem', color: '#475569' }}><strong>المتابعة:</strong> {record.followUpMethods}</div>
+                )}
+              </div>
             </div>
 
             {record.notes && (
-              <div style={{ background: '#F8FAFC', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                <span style={{ fontWeight: 800, color: '#0F2044', fontSize: '0.72rem', display: 'block', marginBottom: '0.2rem' }}>ملاحظات المدرب وتوصيات الاستمرار:</span>
-                <FormattedReportPoints text={record.notes} bulletColor="#0284C7" fontSize="0.70rem" />
+              <div style={{ background: '#F8FAFC', padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <span style={{ fontWeight: 800, color: '#0F2044', fontSize: '0.67rem' }}>ملاحظات التوثيق: </span>
+                <span style={{ fontSize: '0.66rem', color: '#475569' }}>{record.notes}</span>
               </div>
             )}
           </div>

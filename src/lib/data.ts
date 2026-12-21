@@ -4,6 +4,7 @@ import { generateSeptember2026Evaluations } from './lmsReportSeptember2026';
 import { generateOctober2026Evaluations } from './lmsReportOctober2026';
 import { generateNovember2026Evaluations } from './lmsReportNovember2026';
 import { isPrimarySemester1 } from './semesterContext';
+import { enrichWorkshop, enrichIndividualPD } from './pdEventsEnrichment';
 export * from './schoolCalendar';
 export * from './semesterContext';
 export * from './lmsReportSeptember2026';
@@ -3425,11 +3426,23 @@ export const db = {
           };
         }
       }
-      return next;
+      const enriched = enrichWorkshop(next);
+      if (
+        enriched.objectives !== next.objectives ||
+        enriched.keyPoints !== next.keyPoints ||
+        enriched.recommendations !== next.recommendations ||
+        enriched.impact !== next.impact ||
+        enriched.followUpMethods !== next.followUpMethods ||
+        enriched.summaryAr !== next.summaryAr
+      ) {
+        hasUpgraded = true;
+      }
+      return enriched;
     });
 
+    const enrichedMissing = missing.map((w: any) => enrichWorkshop(w));
     if (missing.length > 0 || hasUpgraded) {
-      const merged: any[] = sortWorkshopsNewestFirst([...upgradedExisting, ...missing]);
+      const merged: any[] = sortWorkshopsNewestFirst([...upgradedExisting, ...enrichedMissing]);
       try {
         await saveCollection(COLLECTIONS.workshops, merged);
       } catch (e) {
@@ -3437,7 +3450,7 @@ export const db = {
       }
       return merged;
     }
-    const result = upgradedExisting.length > 0 ? upgradedExisting : allSeeds.filter((w: any) => !deletedIds.has(String(w.id)));
+    const result = upgradedExisting.length > 0 ? upgradedExisting : allSeeds.filter((w: any) => !deletedIds.has(String(w.id))).map((w: any) => enrichWorkshop(w));
     return sortWorkshopsNewestFirst(result);
   },
   saveWorkshops: async (w: any[]): Promise<void> => {
@@ -3495,7 +3508,21 @@ export const db = {
         .filter(r => Boolean(r.teacherId) || Boolean(matchTeacherFromRecord(r.traineeNameAr || r.teacherName, r.teacherId, initialTeachers)));
 
     const baseList = existing.length > 0 ? [...existing, ...missing] : allSeeds.filter((r: any) => !deletedIds.has(String(r.id)));
-    const synced = sortIndividualRecordsNewestFirst(syncDept(baseList));
+    const enrichedList = syncDept(baseList).map(r => {
+      const enr = enrichIndividualPD(r);
+      if (
+        enr.objectives !== r.objectives ||
+        enr.keyPoints !== r.keyPoints ||
+        enr.outcomes !== r.outcomes ||
+        enr.recommendations !== r.recommendations ||
+        enr.impact !== r.impact ||
+        enr.followUpMethods !== r.followUpMethods
+      ) {
+        hasUpgraded = true;
+      }
+      return enr;
+    });
+    const synced = sortIndividualRecordsNewestFirst(enrichedList);
 
     if (missing.length > 0 || hasUpgraded || synced.length !== existing.length) {
       try {

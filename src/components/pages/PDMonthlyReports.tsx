@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
+import { enrichWorkshop, enrichIndividualPD } from '@/lib/pdEventsEnrichment';
 import {
   Printer,
   Download,
@@ -55,7 +56,9 @@ export function MonthlyWorkshopsReport({
 
   // Export to Excel
   const handleExportExcel = () => {
-    const data = workshops.map((w, idx) => ({
+    const data = workshops.map((rawW, idx) => {
+      const w = enrichWorkshop(rawW as any);
+      return {
       '#': idx + 1,
       'رقم الورشة': w.workshopNumber || idx + 1,
       'اسم الورشة': w.titleAr || w.nameAr,
@@ -71,9 +74,16 @@ export function MonthlyWorkshopsReport({
       'عدد الحضور': w.attendanceCount || (w.attendees ? w.attendees.length : 0),
       'التصنيف': w.category,
       'الحالة': w.status,
+      'الأهداف': w.objectives || '',
+      'المحاور والتدريب العملي': w.keyPoints || '',
+      'التوصيات': w.recommendations || '',
+      'قياس الأثر ومؤشرات التحقق': w.impact || '',
+      'آلية المتابعة': w.followUpMethods || '',
+      'الإطار الزمني للمتابعة': w.followUpTimeline || '',
       'ملخص الورشة (بالعربية)': w.summaryAr || w.procedure || w.objectives || '',
       'Workshop Summary (English)': w.summaryEn || ''
-    }));
+      };
+    });
 
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
@@ -384,7 +394,8 @@ export function MonthlyWorkshopsReport({
                   </td>
                 </tr>
               ) : (
-                workshops.map((w, idx) => {
+                workshops.map((rawW, idx) => {
+                  const w = enrichWorkshop(rawW as any);
                   const attendeesCount = w.attendanceCount || (w.attendees ? w.attendees.length : 0);
                   const isDocumented = w.status === 'موثق' || w.status === 'تم التنفيذ' || w.status === 'مكتمل مع تقرير';
                   return (
@@ -412,6 +423,11 @@ export function MonthlyWorkshopsReport({
                             {w.summaryAr || w.objectives}
                           </div>
                         )}
+                        <div style={{ marginTop: '4px', paddingTop: '4px', borderTop: '1px dashed #CBD5E1', fontSize: '0.67rem', color: '#1E293B', lineHeight: 1.45, display: 'grid', gap: '2px' }}>
+                          <div><strong style={{ color: '#0369A1' }}>الأهداف:</strong> {(w.objectives || '').replace(/\n/g, ' ')}</div>
+                          <div><strong style={{ color: '#92400E' }}>التوصيات:</strong> {(w.recommendations || '').replace(/\n/g, ' ')}</div>
+                          <div><strong style={{ color: '#166534' }}>قياس الأثر:</strong> {w.impact || ''}</div>
+                        </div>
                         <div style={{ fontSize: '0.7rem', color: '#0284C7', fontWeight: 700, marginTop: '2px' }}>
                           التصنيف: {w.category || 'تطوير مهني'}
                         </div>
@@ -558,7 +574,9 @@ export function MonthlyIndividualReport({
 
   // Export to Excel
   const handleExportExcel = () => {
-    const data = records.map((r, idx) => ({
+    const data = records.map((rawR, idx) => {
+      const r = enrichIndividualPD(rawR as any);
+      return {
       '#': idx + 1,
       'كود الجلسة': r.id,
       'العام الدراسي': r.academicYear,
@@ -574,8 +592,16 @@ export function MonthlyIndividualReport({
       'طريقة التنفيذ': r.deliveryMethod,
       'المدة (بالدقائق)': r.durationMinutes,
       'حالة التوقيع': r.signatureStatus,
+      'الأهداف': r.objectives || '',
+      'المحاور والتطبيق العملي': r.keyPoints || '',
+      'المخرجات المباشرة': r.outcomes || '',
+      'التوصيات': r.recommendations || '',
+      'قياس الأثر': r.impact || '',
+      'آلية المتابعة': r.followUpMethods || '',
+      'ملاحظات': r.notes || '',
       'مصدر البيانات': r.sourceType
-    }));
+      };
+    });
 
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
@@ -887,7 +913,8 @@ export function MonthlyIndividualReport({
                   </td>
                 </tr>
               ) : (
-                records.map((r, idx) => {
+                records.map((rawR, idx) => {
+                  const r = enrichIndividualPD(rawR as any);
                   const isSigned = r.signatureStatus === 'تم التوقيع';
                   return (
                     <tr
@@ -914,6 +941,11 @@ export function MonthlyIndividualReport({
                       </td>
                       <td style={{ padding: '0.7rem 0.6rem', border: '1px solid #E2E8F0' }}>
                         <div style={{ fontWeight: 800, color: '#00B4D8' }}>{r.skillProvided}</div>
+                        <div style={{ marginTop: '3px', fontSize: '0.66rem', color: '#334155', lineHeight: 1.4 }}>
+                          <div><strong style={{ color: '#0369A1' }}>الهدف:</strong> {(r.objectives || '').replace(/\n/g, ' ')}</div>
+                          <div><strong style={{ color: '#92400E' }}>التوصية:</strong> {(r.recommendations || '').replace(/\n/g, ' ')}</div>
+                          <div><strong style={{ color: '#166534' }}>قياس الأثر:</strong> {r.impact || ''}</div>
+                        </div>
                       </td>
                       <td style={{ padding: '0.7rem 0.6rem', border: '1px solid #E2E8F0' }}>
                         <span style={{ background: '#F1F5F9', color: '#475569', padding: '0.2rem 0.5rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700 }}>

@@ -11,6 +11,7 @@ import {
   EVENT_STATUS_CONFIG,
 } from './eventsMeetingsData';
 import { openLetterheadPrintWindow } from './letterhead';
+import { enrichEventMeeting } from './pdEventsEnrichment';
 
 interface PrintOptions {
   title?: string;
@@ -682,22 +683,21 @@ export function printComprehensiveEventsMeetingsReport(
     <table>
       <thead>
         <tr>
-          <th style="width: 32px;" class="text-center">#</th>
-          <th>العنوان والموضوع</th>
-          <th class="text-center" style="width: 75px;">التصنيف</th>
-          <th class="text-center" style="width: 100px;">النوع</th>
-          <th class="text-center" style="width: 95px;">طبيعة الفعالية</th>
-          <th style="width: 80px;">التاريخ</th>
-          <th style="width: 140px;">المقر والمكان</th>
-          <th style="width: 130px;">الفئة والمشاركون</th>
-          <th class="text-center" style="width: 45px;">العدد</th>
-          <th>أهداف الفعالية / الاجتماع</th>
-          <th>أبرز المخرجات والقرارات</th>
-          <th class="text-center" style="width: 75px;">الحالة</th>
+          <th style="width: 28px;" class="text-center">#</th>
+          <th style="width: 120px;">العنوان والموضوع</th>
+          <th class="text-center" style="width: 68px;">التصنيف / النوع</th>
+          <th style="width: 72px;">التاريخ / المقر</th>
+          <th style="width: 90px;">الفئة والعدد</th>
+          <th style="width: 155px;">الأهداف</th>
+          <th style="width: 145px;">المخرجات والقرارات</th>
+          <th style="width: 145px;">التوصيات المعتمدة</th>
+          <th style="width: 150px;">قياس الأثر والمتابعة</th>
+          <th class="text-center" style="width: 66px;">الحالة</th>
         </tr>
       </thead>
       <tbody>
-        ${items.map((it, idx) => {
+        ${items.map((rawIt, idx) => {
+          const it = enrichEventMeeting(rawIt);
           const catConf = EVENT_CATEGORY_CONFIG[it.category] || { label: it.category, color: '#0369A1', bg: '#E0F2FE', border: '#BAE6FD', icon: '💼' };
           const typeConf = EVENT_TYPE_CONFIG[it.type] || EVENT_TYPE_CONFIG['داخلي'];
           const natureConf = EVENT_NATURE_CONFIG[it.nature] || EVENT_NATURE_CONFIG['اجتماع عمل'];
@@ -707,37 +707,41 @@ export function printComprehensiveEventsMeetingsReport(
             <tr>
               <td class="text-center font-bold" style="color: #64748B;">${idx + 1}</td>
               <td>
-                <strong style="color: #0F2044; font-size: 9.5px; display: block;">${it.title}</strong>
-                <span style="font-size: 8px; color: #64748B;">المنسق المسؤول: ${it.organizer}</span>
+                <strong style="color: #0F2044; font-size: 9px; display: block;">${it.title}</strong>
+                <span style="font-size: 7.5px; color: #64748B;">المسؤول: ${it.organizer}</span>
               </td>
               <td class="text-center">
-                <span class="badge" style="background: ${catConf.bg}; color: ${catConf.color}; border: 1px solid ${catConf.border};">
+                <span class="badge" style="background: ${catConf.bg}; color: ${catConf.color}; border: 1px solid ${catConf.border}; margin-bottom: 2px; display: inline-block;">
                   ${catConf.icon} ${catConf.label}
                 </span>
+                <div style="font-size: 7px; color: ${typeConf.color}; font-weight: 700;">${typeConf.label} · ${natureConf.label}</div>
               </td>
-              <td class="text-center">
-                <span class="badge" style="background: ${typeConf.bg}; color: ${typeConf.color}; border: 1px solid ${typeConf.border};">
-                  ${typeConf.icon} ${typeConf.label}
-                </span>
+              <td style="font-size: 7.8px; color: #0F2044;">
+                <div style="font-weight: 800;">${it.date}</div>
+                <div style="font-size: 7.2px; color: #475569;">${it.location}</div>
               </td>
-              <td class="text-center">
-                <span class="badge" style="background: ${natureConf.bg}; color: ${natureConf.color};">
-                  ${natureConf.icon} ${natureConf.label}
-                </span>
+              <td style="font-size: 7.6px; color: #334155;">
+                <div>${it.targetAudience}</div>
+                <div style="font-weight: 900; color: #0284C7; margin-top: 2px;">${it.participantsCount} مشاركاً</div>
               </td>
-              <td style="font-size: 8.5px; font-weight: 700; color: #0F2044;">${it.date}</td>
-              <td style="font-size: 8.5px; color: #334155;">${it.location}</td>
-              <td style="font-size: 8px; color: #475569;">${it.targetAudience}</td>
-              <td class="text-center font-bold" style="color: #0F2044; font-size: 9.5px;">${it.participantsCount}</td>
-              <td style="font-size: 8px; color: #1E293B;">
-                <ul style="margin: 0; padding-right: 12px;">
+              <td style="font-size: 7.4px; color: #1E293B; line-height: 1.35;">
+                <ul style="margin: 0; padding-right: 11px;">
                   ${(it.objectives || []).slice(0, 3).map(ob => `<li>${ob}</li>`).join('')}
                 </ul>
               </td>
-              <td style="font-size: 8px; color: #166534;">
-                <ul style="margin: 0; padding-right: 12px;">
-                  ${(it.outcomes || []).slice(0, 2).map(out => `<li>${out}</li>`).join('')}
+              <td style="font-size: 7.4px; color: #166534; line-height: 1.35;">
+                <ul style="margin: 0; padding-right: 11px;">
+                  ${(it.outcomes || []).slice(0, 3).map(out => `<li>${out}</li>`).join('')}
                 </ul>
+              </td>
+              <td style="font-size: 7.4px; color: #92400E; line-height: 1.35;">
+                <ul style="margin: 0; padding-right: 11px;">
+                  ${(it.recommendations || []).slice(0, 3).map(rec => `<li>${rec}</li>`).join('')}
+                </ul>
+              </td>
+              <td style="font-size: 7.3px; color: #0F2044; line-height: 1.35;">
+                <div>${it.impact || ''}</div>
+                ${it.followUpPlan ? `<div style="margin-top: 2px; font-size: 6.9px; color: #475569; border-top: 1px dashed #CBD5E1; padding-top: 2px;"><strong>المتابعة:</strong> ${it.followUpPlan}</div>` : ''}
               </td>
               <td class="text-center">
                 <span class="badge" style="background: ${statusConf.bg}; color: ${statusConf.color};">
@@ -759,7 +763,8 @@ export function printComprehensiveEventsMeetingsReport(
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. محضر اجتماع رسمي / تقرير فعالية رسمي فردي (A4 Landscape - أفقي - 0 Margins)
 // ─────────────────────────────────────────────────────────────────────────────
-export function printSingleEventMeetingReport(item: EventMeetingItem) {
+export function printSingleEventMeetingReport(rawItem: EventMeetingItem) {
+  const item = enrichEventMeeting(rawItem);
   const isMeeting = item.category === 'اجتماع';
   let docTypeLabel = 'تقرير توثيق رسمي';
   if (item.category === 'اجتماع') docTypeLabel = 'محضر اجتماع رسمي';
@@ -874,28 +879,49 @@ export function printSingleEventMeetingReport(item: EventMeetingItem) {
       </div>
     </div>
 
-    <!-- Content Row 2: Outcomes & Notes (Side by Side in Landscape) -->
-    <div class="${item.notes ? 'content-grid-2col' : ''}">
-      <!-- Outcomes & Recommendations (المخرجات والقرارات) -->
+    <!-- Content Row 2: Outcomes & Recommendations (Side by Side in Landscape) -->
+    <div class="content-grid-2col" style="margin-top: 6px;">
+      <!-- Outcomes (المخرجات والقرارات) -->
       <div class="section-card" style="border-color: #BBF7D0; background: #F0FDF4;">
         <div class="section-card-title" style="color: #166534; border-bottom-color: #DCFCE7;">
-          <span>💡</span>
-          <span>${isMeeting ? 'القرارات المتخذة والتكليفات والتوصيات' : 'مخرجات الفعالية والتوصيات الختامية'}</span>
+          <span>✅</span>
+          <span>${isMeeting ? 'القرارات المتخذة والتكليفات' : 'مخرجات الفعالية والنتائج'}</span>
         </div>
         <ul class="bullet-list">
-          ${(item.outcomes || []).map(out => `<li style="color: #166534;"><strong>•</strong> ${out}</li>`).join('')}
+          ${(item.outcomes || []).map(out => `<li style="color: #166534;">${out}</li>`).join('')}
         </ul>
       </div>
 
-      ${item.notes ? `
-        <div class="section-card" style="background: #FFFBEB; border-color: #FDE68A;">
-          <div class="section-card-title" style="color: #B45309; border-bottom-color: #FEF3C7;">
-            <span>📝</span>
-            <span>ملاحظات إضافية وتوثيق ميداني</span>
-          </div>
-          <p style="font-size: 9px; color: #78350F; margin: 0; line-height: 1.4;">${item.notes}</p>
+      <!-- Recommendations (التوصيات المعتمدة) -->
+      <div class="section-card" style="border-color: #FDE68A; background: #FFFBEB;">
+        <div class="section-card-title" style="color: #92400E; border-bottom-color: #FEF3C7;">
+          <span>💡</span>
+          <span>التوصيات المعتمدة والخطوات اللاحقة</span>
         </div>
-      ` : ''}
+        <ul class="bullet-list">
+          ${(item.recommendations || []).map(rec => `<li style="color: #78350F;">${rec}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Content Row 3: Impact Measurement & Follow-up / Notes -->
+    <div class="content-grid-2col" style="margin-top: 6px;">
+      <div class="section-card" style="background: #EFF6FF; border-color: #BFDBFE;">
+        <div class="section-card-title" style="color: #1E40AF; border-bottom-color: #DBEAFE;">
+          <span>📊</span>
+          <span>قياس الأثر ومؤشرات التحقق</span>
+        </div>
+        <p style="font-size: 8.8px; color: #1E3A8A; margin: 0; line-height: 1.45;">${item.impact || ''}</p>
+      </div>
+
+      <div class="section-card" style="background: #F8FAFC; border-color: #CBD5E1;">
+        <div class="section-card-title" style="color: #0F2044; border-bottom-color: #E2E8F0;">
+          <span>🔁</span>
+          <span>آلية المتابعة وملاحظات التوثيق</span>
+        </div>
+        <p style="font-size: 8.6px; color: #334155; margin: 0 0 3px; line-height: 1.4;"><strong>خطة المتابعة:</strong> ${item.followUpPlan || ''}</p>
+        ${item.notes ? `<p style="font-size: 8.2px; color: #475569; margin: 0; line-height: 1.35;"><strong>ملاحظات:</strong> ${item.notes}</p>` : ''}
+      </div>
     </div>
 
     ${COMMON_SIGNATURES_HTML}
