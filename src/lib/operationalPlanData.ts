@@ -49,6 +49,7 @@ export interface OperationalAction {
   sourceLink?: string;     // Route or page reference
   isManual?: boolean;      // Created directly by admin
   isCustomized?: boolean;  // Modified manually by user after import
+  createdInSemester?: SemesterId; // Strict semester tag for manual/persisted isolation
   originalValues?: {
     title?: string;
     targetAudience?: string;
@@ -595,8 +596,45 @@ export async function syncOperationalPlan(
     existingMap.set(act.id, act);
   }
 
+  const isPrimary = isPrimarySemester1(academicYear, activeSem);
+  // Build S1 exclusion signatures when syncing S2 (or any non-primary semester) so NO S1 item can EVER appear in S2
+  const s1Ids = new Set<string>();
+  const s1SourceIds = new Set<string>();
+  const s1Titles = new Set<string>();
+  const normTitle = (t?: string) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!isPrimary) {
+    try {
+      const s1Docs = await getCollectionForScope<any>(COLLECTIONS.operationalPlan, academicYear, 's1');
+      const s1Doc = s1Docs.find(d => d.id === 'current_state' || d.academicYear === academicYear) || s1Docs[0];
+      const s1LocalRaw =
+        typeof window !== 'undefined'
+          ? (localStorage.getItem(STORAGE_KEY_V2) || localStorage.getItem(STORAGE_KEY_V1))
+          : null;
+      const s1Local = s1LocalRaw ? (JSON.parse(s1LocalRaw) as OperationalPlanState) : null;
+      const s1AllActions: OperationalAction[] = [
+        ...(Array.isArray(s1Doc?.actions) ? s1Doc.actions : []),
+        ...(Array.isArray(s1Local?.actions) ? s1Local.actions : []),
+      ];
+      for (const s1a of s1AllActions) {
+        if (s1a?.id) s1Ids.add(String(s1a.id));
+        if (s1a?.sourceId) s1SourceIds.add(String(s1a.sourceId));
+        if (s1a?.title) s1Titles.add(normTitle(s1a.title));
+      }
+    } catch {
+      // ignore read error — still drop stale non-live synced actions below
+    }
+  }
+
   // Extract fresh live items from all modules strictly for (academicYear, activeSem)
-  const liveActions = await extractLiveSourceActions(academicYear, activeSem);
+  const rawLiveActions = await extractLiveSourceActions(academicYear, activeSem);
+  const liveActions = isPrimary
+    ? rawLiveActions
+    : rawLiveActions.filter(l => {
+        // Always allow genuine S2 planned/new workshops (IDs containing -S2-)
+        if (String(l.sourceId || '').includes('-S2-')) return true;
+        if (l.sourceId && s1SourceIds.has(String(l.sourceId))) return false;
+        return true;
+      });
   const updatedActions: OperationalAction[] = [];
   const handledSourceIds = new Set<string>();
   let hasNewSyncedItems = false;
@@ -663,16 +701,45 @@ export async function syncOperationalPlan(
     }
   }
 
-  const isPrimary = isPrimarySemester1(academicYear, activeSem);
-  // 2. Preserve purely manual actions and any historical actions (never leak S1 hardcoded IDs into S2)
+  let purgedStaleItems = false;
+  // 2. Preserve purely manual actions ONLY when genuinely created in THIS semester.
+  //    In non-primary semesters (e.g. Semester 2), strictly purge ALL stale/S1-origin actions!
   for (const act of existingActions) {
-    if (!isPrimary && (String(act.sourceId || '').startsWith('lms_monitoring_sep_') || String(act.sourceId || '').startsWith('lms_intervention_plan_'))) {
-      continue;
-    }
-    if (act.isManual || act.sourceModule === 'manual' || !act.sourceId) {
+    if (!isPrimary) {
+      const sid = String(act.sourceId || '');
+      const aid = String(act.id || '');
+      const nt = normTitle(act.title);
+      // Drop explicit S1 tags or hardcoded S1 monitoring items
+      if (
+        act.createdInSemester === 's1' ||
+        sid.startsWith('lms_monitoring_sep_') ||
+        sid.startsWith('lms_intervention_plan_')
+      ) {
+        purgedStaleItems = true;
+        continue;
+      }
+      // Drop any non-manual synced action that is not part of this semester's live extracted actions
+      if (!act.isManual && act.sourceModule !== 'manual' && sid) {
+        if (!handledSourceIds.has(sid)) {
+          purgedStaleItems = true;
+        }
+        continue;
+      }
+      // Drop manual actions that originated from / duplicate S1 unless explicitly stamped as S2
+      if (
+        act.createdInSemester !== activeSem &&
+        (s1Ids.has(aid) || (sid && s1SourceIds.has(sid)) || (nt && s1Titles.has(nt)))
+      ) {
+        purgedStaleItems = true;
+        continue;
+      }
       updatedActions.push(act);
-    } else if (!handledSourceIds.has(act.sourceId) && !excludedSet.has(act.sourceId)) {
-      updatedActions.push(act);
+    } else {
+      if (act.isManual || act.sourceModule === 'manual' || !act.sourceId) {
+        updatedActions.push(act);
+      } else if (!handledSourceIds.has(act.sourceId) && !excludedSet.has(act.sourceId)) {
+        updatedActions.push(act);
+      }
     }
   }
 
@@ -690,7 +757,7 @@ export async function syncOperationalPlan(
     academicYear,
   };
 
-  if ((persistChanges || hasNewSyncedItems) && isAuthorizedToSave()) {
+  if ((persistChanges || hasNewSyncedItems || purgedStaleItems) && isAuthorizedToSave()) {
     await saveOperationalPlan(newState, activeSem);
   }
   return newState;
@@ -806,15 +873,19 @@ let opPlanBgSyncing = false;
  * ANY connected module (workshops, PD, MEEE, self-dev, events, tasks,
  * achievements, model lessons, LMS evaluations, SMS) receives new entries.
  */
-export async function backgroundSyncOperationalPlan(academicYear: string = '2026-2027'): Promise<void> {
+export async function backgroundSyncOperationalPlan(
+  academicYear: string = '2026-2027',
+  semester?: SemesterId
+): Promise<void> {
   if (typeof window === 'undefined' || !isAuthorizedToSave() || opPlanBgSyncing) return;
   const year = academicYear && academicYear !== 'all' ? academicYear : '2026-2027';
+  const sem: SemesterId = semester || getActiveSemester();
   opPlanBgSyncing = true;
   try {
-    const current = await loadOperationalPlan(year);
-    const updated = await syncOperationalPlan(current, year, false);
+    const current = await loadOperationalPlan(year, sem);
+    const updated = await syncOperationalPlan(current, year, false, sem);
     if (updated.actions.length !== current.actions.length || updated.syncMessage !== current.syncMessage) {
-      await saveOperationalPlan(updated);
+      await saveOperationalPlan(updated, sem);
     }
   } catch (err) {
     console.warn('[OperationalPlan Background Sync] Error:', err);
@@ -904,11 +975,13 @@ export function addAction(
     timeframe: string;
     status: ExecutionStatus;
     notes: string;
-  }
+  },
+  semester?: SemesterId
 ): OperationalPlanState {
+  const sem: SemesterId = semester || getActiveSemester();
   const nextOrder = state.actions.length + 1;
   const newAct: OperationalAction = {
-    id: `act_manual_${Date.now()}`,
+    id: `act_manual_${sem}_${Date.now()}`,
     objectiveId: action.objectiveId,
     title: action.title.trim(),
     targetAudience: action.targetAudience.trim(),
@@ -919,6 +992,7 @@ export function addAction(
     sourceLabel: SOURCE_MODULE_LABELS.manual,
     isManual: true,
     isCustomized: false,
+    createdInSemester: sem,
     order: nextOrder,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

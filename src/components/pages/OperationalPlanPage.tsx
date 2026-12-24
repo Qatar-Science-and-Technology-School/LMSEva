@@ -331,10 +331,10 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
       objectiveId: newActObjectiveId,
       title: newActTitle,
       targetAudience: newActAudience || 'المجتمع المدرسي والكوادر المعنية',
-      timeframe: newActTimeframe || `العام الأكاديمي ${selectedYear}`,
+      timeframe: newActTimeframe || `${SEMESTER_META[activeEditSem].label} ${selectedYear}`,
       status: newActStatus,
       notes: newActNotes,
-    });
+    }, activeEditSem);
     setState(updated);
     await saveOperationalPlan(updated, activeEditSem);
     setNewActTitle('');
@@ -520,15 +520,15 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
                   {selectedYear}
                 </span>
                 <span style={{
-                  background: getActiveSemester() === 's2' ? '#FDF2F8' : '#ECFDF5',
-                  color: getActiveSemester() === 's2' ? '#8A1538' : '#047857',
-                  border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#A7F3D0'}`,
+                  background: viewSection === 'both' ? '#F1F5F9' : activeEditSem === 's2' ? '#FDF2F8' : '#ECFDF5',
+                  color: viewSection === 'both' ? '#0F2044' : activeEditSem === 's2' ? '#8A1538' : '#047857',
+                  border: `1px solid ${viewSection === 'both' ? '#CBD5E1' : activeEditSem === 's2' ? '#FBCFE8' : '#A7F3D0'}`,
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   padding: '0.2rem 0.65rem',
                   borderRadius: '6px'
                 }}>
-                  {SEMESTER_META[getActiveSemester()].label}
+                  {viewSection === 'both' ? 'القسمان: الأول + الثاني' : SEMESTER_META[activeEditSem].label}
                 </span>
               </div>
               <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748B' }}>
