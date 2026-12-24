@@ -672,6 +672,20 @@ tr:hover td { background: var(--gray-50); }
   }
 
   /* ── Global Official School Letterhead Frame for ALL in-page window.print() reports ── */
+  html,
+  body,
+  .app-layout,
+  .main-content,
+  .main-content-area,
+  .page-content,
+  .app-shell,
+  main,
+  .print-root {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
   .global-print-letterhead-bg {
     display: block !important;
     position: fixed !important;
@@ -741,6 +755,10 @@ tr:hover td { background: var(--gray-50); }
   .global-lh-band-top,
   .global-lh-band-bottom {
     display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: relative !important;
+    z-index: 9998 !important;
     width: 100% !important;
     object-fit: contain !important;
     background: #ffffff !important;
@@ -787,6 +805,17 @@ tr:hover td { background: var(--gray-50); }
     padding: 0 9mm !important;
     background: transparent !important;
     vertical-align: top !important;
+  }
+  html[data-print-orientation="landscape"][data-print-paper="A3"] table.global-print-lh-table > tbody > tr > td.global-lh-content {
+    padding: 0 11mm !important;
+  }
+  /* Make top-level opaque page wrappers transparent so the official letterhead always shows cleanly */
+  .global-lh-content > div,
+  .global-lh-content > section,
+  .global-lh-content > .printable-report,
+  .global-lh-content > .elearning-sms-page,
+  .global-lh-content > .single-ind-report-container {
+    background: transparent !important;
   }
   /* Hide duplicate inline ministry/school logos because the official letterhead already renders them */
   .global-lh-content img[src*="ministry-logo"],

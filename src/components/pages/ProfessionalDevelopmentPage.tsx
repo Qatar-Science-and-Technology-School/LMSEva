@@ -1375,14 +1375,14 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
             width: 420mm !important;
             margin: 0 !important;
             padding: 0 !important;
-            background: #fff !important;
+            background: transparent !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
           .single-workshop-report-container, .single-ind-report-container {
             padding: 0 !important;
             margin: 0 !important;
-            background: #fff !important;
+            background: transparent !important;
           }
           .printable-report {
             display: block !important;
@@ -1390,8 +1390,8 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
             box-shadow: none !important;
             border: none !important;
             width: 100% !important;
-            max-width: 420mm !important;
-            padding: 10mm 15mm !important;
+            max-width: 100% !important;
+            padding: 0 !important;
             margin: 0 auto !important;
             position: relative !important;
             min-height: auto !important;

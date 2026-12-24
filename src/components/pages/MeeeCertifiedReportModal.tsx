@@ -442,6 +442,9 @@ export default function MeeeCertifiedReportModal({
       >
         {/* Embedded Print CSS: 100% Isolated, Starts from Page 1 (0,0), Zero Background Leak */}
         <style dangerouslySetInnerHTML={{ __html: `
+          .miee-lh-band {
+            display: none !important;
+          }
           @page {
             size: ${isPortrait ? 'A4 portrait' : 'A4 landscape'} !important;
             margin: 0 !important;
@@ -532,6 +535,29 @@ export default function MeeeCertifiedReportModal({
             .printable-report-sheet img[src*="ministry-logo"],
             .printable-report-sheet img[src*="school-logo"] {
               display: none !important;
+            }
+            .printable-report-sheet > .miee-lh-band {
+              display: block !important;
+              position: absolute !important;
+              left: 0 !important;
+              width: 100% !important;
+              max-width: none !important;
+              object-fit: contain !important;
+              background: #ffffff !important;
+              z-index: 9998 !important;
+              pointer-events: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+            .printable-report-sheet > .miee-lh-band-top {
+              top: 0 !important;
+              height: ${isPortrait ? '28.6mm' : '29.5mm'} !important;
+              object-position: top center !important;
+            }
+            .printable-report-sheet > .miee-lh-band-bottom {
+              bottom: 0 !important;
+              height: ${isPortrait ? '28.2mm' : '20.1mm'} !important;
+              object-position: bottom center !important;
             }
 
             .sheet-page-1 {
@@ -807,6 +833,8 @@ export default function MeeeCertifiedReportModal({
                 justifyContent: 'space-between'
               }}
             >
+              <img className="miee-lh-band miee-lh-band-top" src={isPortrait ? '/lh-portrait-top.png' : '/lh-landscape-top.png'} alt="ترويسة الوزارة والمدرسة" />
+              <img className="miee-lh-band miee-lh-band-bottom" src={isPortrait ? '/lh-portrait-bottom.png' : '/lh-landscape-bottom.png'} alt="شعارات الاعتماد والشركاء" />
               {/* Top Section */}
               <div>
                 {renderOfficialHeader(
@@ -1125,6 +1153,8 @@ export default function MeeeCertifiedReportModal({
                 justifyContent: 'space-between'
               }}
             >
+              <img className="miee-lh-band miee-lh-band-top" src={isPortrait ? '/lh-portrait-top.png' : '/lh-landscape-top.png'} alt="ترويسة الوزارة والمدرسة" />
+              <img className="miee-lh-band miee-lh-band-bottom" src={isPortrait ? '/lh-portrait-bottom.png' : '/lh-landscape-bottom.png'} alt="شعارات الاعتماد والشركاء" />
               {/* Top Section */}
               <div>
                 {renderOfficialHeader(
@@ -1323,6 +1353,8 @@ export default function MeeeCertifiedReportModal({
                 justifyContent: 'space-between'
               }}
             >
+              <img className="miee-lh-band miee-lh-band-top" src={isPortrait ? '/lh-portrait-top.png' : '/lh-landscape-top.png'} alt="ترويسة الوزارة والمدرسة" />
+              <img className="miee-lh-band miee-lh-band-bottom" src={isPortrait ? '/lh-portrait-bottom.png' : '/lh-landscape-bottom.png'} alt="شعارات الاعتماد والشركاء" />
               {/* Top Section */}
               <div>
                 {renderOfficialHeader(

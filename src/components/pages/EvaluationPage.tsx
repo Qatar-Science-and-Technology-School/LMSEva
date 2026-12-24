@@ -2548,9 +2548,9 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                     }
                     html, body {
                       width: 420mm !important;
-                      background: white !important;
+                      background: transparent !important;
                       margin: 0 !important;
-                      padding: 10mm 14mm !important;
+                      padding: 0 !important;
                       box-sizing: border-box !important;
                       -webkit-print-color-adjust: exact !important;
                       print-color-adjust: exact !important;

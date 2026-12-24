@@ -1304,7 +1304,7 @@ ${SCHOOL_NAME}`
             width: 100% !important;
           }
           .main-content-area {
-            background: #fff !important;
+            background: transparent !important;
             padding: 0 !important;
             margin: 0 !important;
           }

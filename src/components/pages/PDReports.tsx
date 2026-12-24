@@ -710,19 +710,19 @@ export function SingleIndividualPDReport({ record: rawRecord, onClose, canEdit }
 
   return (
     <div className="single-ind-report-container" style={{ direction: 'rtl', background: '#F8FAFC', minHeight: '100vh', padding: '1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: "'IBM Plex Sans Arabic', 'Segoe UI', Arial, sans-serif" }}>
-      {/* Embedded Landscape Print Rules (A3 0 Margins) */}
+      {/* Embedded Landscape Print Rules (A4 Landscape 0 Margins inside Official Letterhead) */}
       <style dangerouslySetInnerHTML={{ __html: `
         @page {
-          size: A3 landscape !important;
+          size: A4 landscape !important;
           margin: 0 !important;
         }
         @media print {
           html, body {
-            width: 420mm !important;
+            width: 297mm !important;
             margin: 0 !important;
-            padding: 10mm 14mm !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
-            background: #ffffff !important;
+            background: transparent !important;
             font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Segoe UI', Arial, sans-serif !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;

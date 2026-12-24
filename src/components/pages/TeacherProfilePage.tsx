@@ -661,7 +661,7 @@ export default function TeacherProfilePage({
           <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            @page { size: A4 portrait; margin: 10mm; }
+            @page { size: A4 portrait; margin: 0 !important; }
             body { font-family: 'Cairo', sans-serif; color: #0F2044; padding: 12px; direction: rtl; }
             .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0F2044; padding-bottom: 10px; margin-bottom: 14px; }
             .banner { background: linear-gradient(135deg, #0F2044 0%, #0284C7 100%); color: #fff; padding: 12px 16px; border-radius: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
@@ -770,7 +770,7 @@ export default function TeacherProfilePage({
           <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            @page { size: A4 portrait; margin: 10mm; }
+            @page { size: A4 portrait; margin: 0 !important; }
             body { font-family: 'Cairo', sans-serif; color: #0F2044; padding: 12px; direction: rtl; }
             .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0F2044; padding-bottom: 10px; margin-bottom: 14px; }
             .banner { background: linear-gradient(135deg, #0F2044 0%, #4338CA 100%); color: #fff; padding: 12px 16px; border-radius: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }

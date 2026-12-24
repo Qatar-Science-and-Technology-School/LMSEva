@@ -166,19 +166,27 @@ export default function AppShell({ user, onLogout }: Props) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncOrientationBeforePrint = () => {
-      // Inspect active embedded <style> tags on the page to match exact @page size/orientation
+      // Inspect active embedded <style> tags AND explicit data-report-orientation markers inside <main>
       let orient: 'portrait' | 'landscape' = defaultPrintOrientation;
       let paper: 'A4' | 'A3' = defaultPrintPaper;
-      const styles = Array.from(document.querySelectorAll('main style')).map(s => s.textContent || '').join('\n');
-      if (/@page\s*\{[^}]*landscape/i.test(styles) || document.querySelector('.landscape-report-sheet')) {
-        orient = 'landscape';
-      } else if (/@page\s*\{[^}]*portrait/i.test(styles)) {
-        orient = 'portrait';
-      }
-      if (/@page\s*\{[^}]*A3/i.test(styles)) {
-        paper = 'A3';
-      } else if (/@page\s*\{[^}]*A4/i.test(styles)) {
-        paper = 'A4';
+      const explicitEl = document.querySelector('main [data-report-orientation]') as HTMLElement | null;
+      if (explicitEl) {
+        const o = explicitEl.getAttribute('data-report-orientation');
+        const p = explicitEl.getAttribute('data-report-paper');
+        if (o === 'portrait' || o === 'landscape') orient = o;
+        if (p === 'A4' || p === 'A3') paper = p;
+      } else {
+        const styles = Array.from(document.querySelectorAll('main style')).map(s => s.textContent || '').join('\n');
+        if (/@page\s*\{[^}]*portrait/i.test(styles)) {
+          orient = 'portrait';
+        } else if (/@page\s*\{[^}]*landscape/i.test(styles) || document.querySelector('.landscape-report-sheet')) {
+          orient = 'landscape';
+        }
+        if (/@page\s*\{[^}]*A4/i.test(styles)) {
+          paper = 'A4';
+        } else if (/@page\s*\{[^}]*A3/i.test(styles)) {
+          paper = 'A3';
+        }
       }
       setGlobalPrintOrientation(orient, paper);
       const img = document.getElementById('global-print-letterhead-bg') as HTMLImageElement | null;

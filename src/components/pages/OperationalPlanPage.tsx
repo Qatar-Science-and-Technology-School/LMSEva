@@ -436,7 +436,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
             padding: 0 !important;
             width: 420mm !important;
             min-height: 297mm !important;
-            background: #FFFFFF !important;
+            background: transparent !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', sans-serif !important;
@@ -446,11 +446,11 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
           }
           .print-root {
             display: block !important;
-            width: 420mm !important;
-            min-height: 297mm !important;
-            padding: 10mm 14mm !important;
+            width: 100% !important;
+            min-height: auto !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
-            background: #FFFFFF !important;
+            background: transparent !important;
             margin: 0 auto !important;
           }
           .print-table {

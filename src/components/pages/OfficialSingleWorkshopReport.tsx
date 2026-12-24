@@ -284,6 +284,8 @@ export function OfficialSingleWorkshopReport({
 
   return (
     <div
+      data-report-orientation="portrait"
+      data-report-paper="A4"
       style={{
         direction: 'rtl',
         background: '#F1F5F9',
@@ -295,6 +297,7 @@ export function OfficialSingleWorkshopReport({
         fontFamily: "'IBM Plex Sans Arabic', 'Segoe UI', Arial, sans-serif",
       }}
     >
+      <style dangerouslySetInnerHTML={{ __html: `@page { size: A4 portrait; margin: 0 !important; } @media print { .owp-preview-sheet { max-width: 100% !important; border: none !important; box-shadow: none !important; margin: 0 !important; page-break-after: always !important; } .owp-preview-sheet:last-of-type { page-break-after: auto !important; } }` }} />
       {/* Action Toolbar */}
       <div
         className="no-print"
@@ -532,8 +535,9 @@ export function OfficialSingleWorkshopReport({
       {/* ═══════════════════════════════════════════════════════════════════════
           PREVIEW 1: تقرير حول التطوير المهني / Reporting PD Sessions
           ═══════════════════════════════════════════════════════════════════════ */}
-      <div style={sheetBaseStyle}>
+      <div className="owp-preview-sheet" style={sheetBaseStyle}>
         <img
+          className="no-print"
           src="/lh-portrait-top.png"
           alt="ترويسة الوزارة والمدرسة"
           style={{ width: '100%', display: 'block', borderBottom: '1px solid #E2E8F0' }}
@@ -853,6 +857,7 @@ export function OfficialSingleWorkshopReport({
           </table>
         </div>
         <img
+          className="no-print"
           src="/lh-portrait-bottom.png"
           alt="شعارات الاعتماد والشركاء"
           style={{ width: '100%', display: 'block', borderTop: '1px solid #E2E8F0' }}
@@ -862,8 +867,9 @@ export function OfficialSingleWorkshopReport({
       {/* ═══════════════════════════════════════════════════════════════════════
           PREVIEW 2: كشف توقيع حضور الورش / PD Sessions Attendance
           ═══════════════════════════════════════════════════════════════════════ */}
-      <div style={sheetBaseStyle}>
+      <div className="owp-preview-sheet" style={sheetBaseStyle}>
         <img
+          className="no-print"
           src="/lh-portrait-top.png"
           alt="ترويسة الوزارة والمدرسة"
           style={{ width: '100%', display: 'block', borderBottom: '1px solid #E2E8F0' }}
@@ -1015,6 +1021,7 @@ export function OfficialSingleWorkshopReport({
           </table>
         </div>
         <img
+          className="no-print"
           src="/lh-portrait-bottom.png"
           alt="شعارات الاعتماد والشركاء"
           style={{ width: '100%', display: 'block', borderTop: '1px solid #E2E8F0' }}
@@ -1024,8 +1031,9 @@ export function OfficialSingleWorkshopReport({
       {/* ═══════════════════════════════════════════════════════════════════════
           PREVIEW 3: استمارة قياس أثر التدريب (Official Qatar Excel Template)
           ═══════════════════════════════════════════════════════════════════════ */}
-      <div style={sheetBaseStyle}>
+      <div className="owp-preview-sheet" style={sheetBaseStyle}>
         <img
+          className="no-print"
           src="/lh-portrait-top.png"
           alt="ترويسة الوزارة والمدرسة"
           style={{ width: '100%', display: 'block', borderBottom: '1px solid #E2E8F0' }}
@@ -1284,6 +1292,7 @@ export function OfficialSingleWorkshopReport({
           </table>
         </div>
         <img
+          className="no-print"
           src="/lh-portrait-bottom.png"
           alt="شعارات الاعتماد والشركاء"
           style={{ width: '100%', display: 'block', borderTop: '1px solid #E2E8F0' }}

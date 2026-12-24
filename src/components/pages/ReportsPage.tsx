@@ -2999,7 +2999,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
             width: 420mm !important;
             margin: 0 !important;
             padding: 0 !important;
-            background: #ffffff !important;
+            background: transparent !important;
             font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Segoe UI', Arial, sans-serif !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -3009,10 +3009,11 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           }
           .printable-report { 
             border: none !important; 
-            padding: 10mm 14mm !important; 
+            padding: 0 !important; 
             margin: 0 auto !important;
             width: 100% !important;
-            max-width: 420mm !important;
+            max-width: 100% !important;
+            background: transparent !important;
             position: relative !important; 
             min-height: auto !important;
             box-sizing: border-box !important;
