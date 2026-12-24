@@ -17,6 +17,7 @@ import {
 import type { Workshop, PDAttendee } from '@/lib/pdData';
 import { enrichWorkshop } from '@/lib/pdEventsEnrichment';
 import { RichBulletTextarea } from '@/components/RichBulletTextarea';
+import { ClockTimePicker } from '@/components/ClockTimePicker';
 import {
   SCHOOL_OFFICIAL_NAME_AR,
   AVP_OFFICIAL_NAME_AR,
@@ -1384,14 +1385,13 @@ export function OfficialSingleWorkshopReport({
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.25rem' }}>
-                  الوقت في كشف الحضور (مثال: 1:30 - 3:00)
+                  الوقت في كشف الحضور (اختيار من الساعة)
                 </label>
-                <input
+                <ClockTimePicker
                   value={contentForm.timeRange}
-                  onChange={(e) => setContentForm((f) => ({ ...f, timeRange: e.target.value }))}
-                  placeholder="1:30 - 3:00"
-                  dir="ltr"
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                  onChange={(val) => setContentForm((f) => ({ ...f, timeRange: val }))}
+                  mode="range"
+                  placeholder="اضغط لاختيار وقت البدء والانتهاء"
                 />
               </div>
             </div>

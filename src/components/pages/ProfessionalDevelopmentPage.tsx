@@ -4,6 +4,7 @@ import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { stampLetterheadOnJsPdf, getJsPdfSafeContentBox } from '@/lib/letterhead';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
+import { ClockTimePicker } from '@/components/ClockTimePicker';
 import { 
   GraduationCap, ClipboardList, Search, Filter, Plus, 
   Download, Printer, Edit2, Trash2, ExternalLink, 
@@ -1985,6 +1986,18 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
             <div>
               <FormLabel>تاريخ التنفيذ</FormLabel>
               <SchoolDateInput value={fd.date || ''} onChange={e => handleDateChange(e.target.value)} className="form-input" />
+            </div>
+
+            <div>
+              <FormLabel>الوقت (اختيار من الساعة)</FormLabel>
+              <ClockTimePicker
+                value={fd.timeRange || ''}
+                onChange={val => setFd({ ...fd, timeRange: val })}
+                mode="range"
+                placeholder="اضغط لاختيار وقت الورشة"
+                className="form-input"
+                style={{ minHeight: '46px' }}
+              />
             </div>
 
             <div>

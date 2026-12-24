@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { User, isSuperAdmin } from '@/lib/data';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
+import { ClockTimePicker } from '@/components/ClockTimePicker';
 import { enrichEventMeeting } from '@/lib/pdEventsEnrichment';
 import {
   EventMeetingItem,
@@ -2516,21 +2517,13 @@ export default function EventsMeetingsPage({
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
-                    الوقت والمدة:
+                    الوقت والمدة (اختيار من الساعة):
                   </label>
-                  <input
-                    type="text"
-                    placeholder="مثال: 09:00 ص - 11:30 ص"
+                  <ClockTimePicker
                     value={formData.time}
-                    onChange={e => setFormData({ ...formData, time: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem',
-                      borderRadius: '8px',
-                      border: '1.5px solid #CBD5E1',
-                      fontSize: '0.85rem',
-                      outline: 'none',
-                    }}
+                    onChange={val => setFormData({ ...formData, time: val })}
+                    mode="range"
+                    placeholder="اضغط لاختيار وقت البدء والانتهاء"
                   />
                 </div>
                 <div>
