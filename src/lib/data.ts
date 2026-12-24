@@ -3,7 +3,7 @@ import { PD_WORKSHOPS, PD_INDIVIDUAL_RECORDS, sortWorkshopsNewestFirst, sortIndi
 import { generateSeptember2026Evaluations } from './lmsReportSeptember2026';
 import { generateOctober2026Evaluations } from './lmsReportOctober2026';
 import { generateNovember2026Evaluations } from './lmsReportNovember2026';
-import { isPrimarySemester1 } from './semesterContext';
+import { isPrimarySemester1, getActiveAcademicYear, getActiveSemester } from './semesterContext';
 import { enrichWorkshop, enrichIndividualPD } from './pdEventsEnrichment';
 export * from './schoolCalendar';
 export * from './semesterContext';
@@ -1725,7 +1725,80 @@ export function buildAllSchoolTeachersAttendees(dateStr: string): PDAttendee[] {
     }));
 }
 
-export const SEED_WORKSHOPS_2627: any[] = [
+export const SEED_WORKSHOPS_2627_S2: any[] = [
+  {
+    id: 'PD-2627-S2-W01',
+    workshopNumber: 1,
+    academicYear: '2026-2027',
+    semester: 's2',
+    titleAr: 'تنفيذ دروس رقمية تفاعلية',
+    titleEn: 'Implementing Interactive Digital Lessons',
+    date: '',
+    month: 'غير محدد بعد',
+    facilitatorName: 'أحمد طبيشات',
+    facilitatorPosition: 'منسق المشاريع الإلكترونية',
+    trainerName: 'أحمد طبيشات',
+    organizerType: 'تطوير مهني داخل المدرسة',
+    organizerName: 'قسم التعليم الإلكتروني والحلول الرقمية',
+    organizedBy: 'قسم التعليم الإلكتروني والحلول الرقمية',
+    trainingMode: 'ورشة تدريبية',
+    deliveryMethod: 'حضوري',
+    targetAudience: 'المعلمين',
+    targetGroup: 'المعلمين',
+    procedure: 'تنمية كفايات المعلمين في تنفيذ دروس رقمية تفاعلية (خطة التدريب - منسق المشاريع)',
+    executionLevel: 'مخطط',
+    status: 'مخطط',
+    hours: '2',
+    durationHours: 2,
+    venue: 'يُحدد لاحقاً',
+    category: 'التعلم الرقمي التفاعلي',
+    attendees: [],
+    attendanceCount: 0,
+    followUpNotes: 'ضمن خطة التدريب - منسق المشاريع (الفصل الدراسي الثاني 2026-2027) — الاحتياج التدريبي التخصصي: تنمية كفايات المعلمين في تنفيذ دروس رقمية تفاعلية. سيتم تعبئة التاريخ والحضور لاحقاً.',
+    notes: 'ضمن خطة التدريب - منسق المشاريع (الفصل الدراسي الثاني 2026-2027) — الاحتياج التدريبي التخصصي: تنمية كفايات المعلمين في تنفيذ دروس رقمية تفاعلية. سيتم تعبئة التاريخ والحضور لاحقاً.',
+    reportAvailable: false,
+    evidenceStatus: 'قيد التخطيط',
+    createdAt: '2026-12-24',
+    updatedAt: '2026-12-24',
+  },
+  {
+    id: 'PD-2627-S2-W02',
+    workshopNumber: 2,
+    academicYear: '2026-2027',
+    semester: 's2',
+    titleAr: 'تطوير أدوات تقييم رقمية',
+    titleEn: 'Developing Digital Assessment Tools',
+    date: '',
+    month: 'غير محدد بعد',
+    facilitatorName: 'أحمد طبيشات',
+    facilitatorPosition: 'منسق المشاريع الإلكترونية',
+    trainerName: 'أحمد طبيشات',
+    organizerType: 'تطوير مهني داخل المدرسة',
+    organizerName: 'قسم التعليم الإلكتروني والحلول الرقمية',
+    organizedBy: 'قسم التعليم الإلكتروني والحلول الرقمية',
+    trainingMode: 'ورشة تدريبية',
+    deliveryMethod: 'حضوري',
+    targetAudience: 'المعلمين',
+    targetGroup: 'المعلمين',
+    procedure: 'تطوير قدرات المعلمين في تصميم وبناء أدوات تقييم رقمية متنوعة (خطة التدريب - منسق المشاريع)',
+    executionLevel: 'مخطط',
+    status: 'مخطط',
+    hours: '2',
+    durationHours: 2,
+    venue: 'يُحدد لاحقاً',
+    category: 'التقييم الرقمي',
+    attendees: [],
+    attendanceCount: 0,
+    followUpNotes: 'ضمن خطة التدريب - منسق المشاريع (الفصل الدراسي الثاني 2026-2027) — الاحتياج التدريبي التخصصي: تطوير قدرات المعلمين في تصميم وبناء أدوات تقييم رقمية متنوعة. سيتم تعبئة التاريخ والحضور لاحقاً.',
+    notes: 'ضمن خطة التدريب - منسق المشاريع (الفصل الدراسي الثاني 2026-2027) — الاحتياج التدريبي التخصصي: تطوير قدرات المعلمين في تصميم وبناء أدوات تقييم رقمية متنوعة. سيتم تعبئة التاريخ والحضور لاحقاً.',
+    reportAvailable: false,
+    evidenceStatus: 'قيد التخطيط',
+    createdAt: '2026-12-24',
+    updatedAt: '2026-12-24',
+  },
+];
+
+  export const SEED_WORKSHOPS_2627: any[] = [
   {
     id: 'PD-2627-W01',
     workshopNumber: 1,
@@ -3397,7 +3470,26 @@ export const db = {
   getWorkshops: async (): Promise<any[]> => {
     if (!isPrimarySemester1()) {
       const scoped = await getCollection(COLLECTIONS.workshops) as any[];
-      return sortWorkshopsNewestFirst(scoped);
+      const isS2_2627 = getActiveAcademicYear() === '2026-2027' && getActiveSemester() === 's2';
+      if (isS2_2627) {
+        const deletedIds = getDeletedIds(COLLECTIONS.workshops);
+        const existingIds = new Set(scoped.map((w: any) => String(w.id)));
+        const missingS2 = SEED_WORKSHOPS_2627_S2.filter(
+          (w: any) => !existingIds.has(String(w.id)) && !deletedIds.has(String(w.id))
+        ).map((w: any) => enrichWorkshop(w));
+        const enrichedScoped = scoped.map((w: any) => enrichWorkshop(w));
+        if (missingS2.length > 0) {
+          const merged = sortWorkshopsNewestFirst([...enrichedScoped, ...missingS2]);
+          try {
+            await saveCollection(COLLECTIONS.workshops, merged);
+          } catch (e) {
+            console.warn('Failed to persist S2 planned workshops:', e);
+          }
+          return merged;
+        }
+        return sortWorkshopsNewestFirst(enrichedScoped);
+      }
+      return sortWorkshopsNewestFirst(scoped.map((w: any) => enrichWorkshop(w)));
     }
     const existing = await getCollection(COLLECTIONS.workshops) as any[];
     const deletedIds = getDeletedIds(COLLECTIONS.workshops);

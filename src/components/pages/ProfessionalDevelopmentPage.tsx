@@ -1140,7 +1140,7 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
               <FilterSelect value={filterWorkshopMonth} onChange={setFilterWorkshopMonth} options={PD_MONTH_OPTIONS} label="الشهر" />
               <FilterSelect value={filterAudience} onChange={setFilterAudience} options={['all', 'المعلمين', 'المعلمين الجدد', 'الطلاب', 'الاداريين']} label="الفئة المستهدفة" />
               <FilterSelect value={filterCategory} onChange={setFilterCategory} options={['all', ...Array.from(new Set(workshops.map(w => w.category)))]} label="التصنيف" />
-              <FilterSelect value={filterStatus} onChange={setFilterStatus} options={['all', 'موثق', 'تم التنفيذ', 'قيد التنفيذ', 'يحتاج متابعة']} label="الحالة" />
+              <FilterSelect value={filterStatus} onChange={setFilterStatus} options={['all', 'موثق', 'تم التنفيذ', 'قيد التنفيذ', 'مخطط', 'يحتاج متابعة']} label="الحالة" />
             </div>
 
             {/* Monthly Print & Action Bar */}
@@ -1955,6 +1955,8 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
             <div>
               <FormLabel>الحالة</FormLabel>
               <select value={fd.status || 'تم التنفيذ'} onChange={e => setFd({...fd, status: e.target.value as any})} className="form-input" style={{ background: '#fff' }}>
+                <option value="مخطط">مخطط</option>
+                <option value="قيد التنفيذ">قيد التنفيذ</option>
                 <option value="موثق">موثق</option>
                 <option value="تم التنفيذ">تم التنفيذ</option>
                 <option value="قيد التنفيذ">قيد التنفيذ</option>
