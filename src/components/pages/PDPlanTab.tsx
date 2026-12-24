@@ -781,7 +781,7 @@ export default function PDPlanTab({
     }).sort((a, b) => b.rate - a.rate || b.count - a.count || b.total - a.total);
 
     const topDeptItem = deptCounts.find(d => d.rate > 0 && d.count > 0);
-    const topDept = topDeptItem ? `${topDeptItem.name} (${topDeptItem.rate}%)` : 'التربية الإسلامية (100%)';
+    const topDept = topDeptItem ? `${topDeptItem.name} (${topDeptItem.rate}%)` : (isPrimarySemester1(targetYear) ? 'التربية الإسلامية (100%)' : '—');
 
     return {
       certifiedCount,
@@ -1065,7 +1065,7 @@ export default function PDPlanTab({
     window.print();
   };
 
-  if (!isPrimarySemester1() && (!customRows || customRows.length === 0)) {
+  if (!isPrimarySemester1() && activePlanRows.length === 0) {
     return <EmptySemesterState pageTitle="خطة التطوير المهني" />;
   }
 
@@ -1074,11 +1074,22 @@ export default function PDPlanTab({
       {/* ── Top Header Actions ── */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: '1.4rem', fontWeight: 900, color: '#0F2044', margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <Layers size={26} color="#00B4D8" />
               خطة التطوير المهني - قسم التعلم الإلكتروني
             </h2>
+            <span style={{
+              background: getActiveSemester() === 's2' ? '#FDF2F8' : '#E0F2FE',
+              color: getActiveSemester() === 's2' ? '#8A1538' : '#0369A1',
+              border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#BAE6FD'}`,
+              padding: '0.2rem 0.65rem',
+              borderRadius: '999px',
+              fontSize: '0.74rem',
+              fontWeight: 800,
+            }}>
+              {SEMESTER_META[getActiveSemester()].label} ({filterYear && filterYear !== 'all' ? filterYear : '2026-2027'})
+            </span>
             <span style={{ background: '#0F2044', color: '#fff', fontSize: '0.74rem', padding: '0.2rem 0.65rem', borderRadius: '6px', fontWeight: 800 }}>
               الفصل الدراسي الأول لسنة ٢٠٢٦-٢٠٢٧م
             </span>
