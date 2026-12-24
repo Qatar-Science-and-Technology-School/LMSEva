@@ -35,7 +35,7 @@ export interface User {
   subject?:string;
 }
 export interface Department { id:string; nameAr:string; nameEn:string; }
-export interface Teacher { id:string; employeeId:string; nameAr:string; nameEn:string; departmentId:string; subject:string; email:string; jobCategory:string; status:'active'|'inactive'; createdAt:string; activeFromYear?:string; excludedYears?:string[]; }
+export interface Teacher { id:string; employeeId:string; nameAr:string; nameEn:string; departmentId:string; subject:string; email:string; jobCategory:string; status:'active'|'inactive'; isNewTeacher?:boolean; createdAt:string; activeFromYear?:string; excludedYears?:string[]; }
 export interface EvaluationCriterion { score:number; note:string; }
 export interface Evaluation { id:string; teacherId:string; evaluatorId:string; month:string; academicYear:string; term?:string; evaluationDate:string; criteria:EvaluationCriterion[]; totalScore:number; averageScore:number; percentage:number; performanceLevel:string; strengths:string; improvementAreas:string; recommendations:string; actionPlan:string; hasWeeklyAssignment?:boolean; evidenceLinks:string[]; generalNotes:string; teacherOpinion?:string; teacherNotes?:string; teacherAcknowledged?:boolean; teacherFeedbackDate?:string; createdAt:string; updatedAt:string; }
 

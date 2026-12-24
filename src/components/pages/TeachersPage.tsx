@@ -10,7 +10,7 @@ interface Props { currentUser: User; onViewTeacher: (id: string) => void; select
 
 const blankTeacher = (): Omit<Teacher,'id'|'createdAt'> => ({
   employeeId:'', nameAr:'', nameEn:'', departmentId:'', subject:'',
-  email:'', jobCategory:'معلم', status:'active'
+  email:'', jobCategory:'معلم', status:'active', isNewTeacher:false
 });
 
 export default function TeachersPage({ currentUser, onViewTeacher, selectedYear }: Props) {
@@ -19,6 +19,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
 
   const [search,    setSearch]    = useState('');
   const [deptF,     setDeptF]     = useState('');
+  const [newOnlyF,  setNewOnlyF]  = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editId,    setEditId]    = useState<string|null>(null);
   const [form,      setForm]      = useState(blankTeacher());
@@ -71,6 +72,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
     if (isCoord && coordDepts.length > 0)
       list = list.filter(t => coordDepts.includes(t.departmentId));
     if (deptF) list = list.filter(t => t.departmentId === deptF);
+    if (newOnlyF) list = list.filter(t => Boolean(t.isNewTeacher));
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(t =>
@@ -80,7 +82,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
       );
     }
     return [...list].sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'));
-  }, [teachers, search, deptF, isCoord, coordDepts, departments]);
+  }, [teachers, search, deptF, newOnlyF, isCoord, coordDepts, departments]);
 
   if (loading) return <div style={{ padding: '3rem', textAlign: 'center', direction: 'rtl', color: '#64748B' }}>⏳ جاري تحميل البيانات...</div>;
 
@@ -90,7 +92,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
     : departments;
 
   function openAdd() { if (!isAdmin) return; setForm(blankTeacher()); setEditId(null); setShowModal(true); }
-  function openEdit(t: Teacher) { if (!isAdmin) return; setForm({ employeeId:t.employeeId, nameAr:t.nameAr, nameEn:t.nameEn, departmentId:t.departmentId, subject:t.subject, email:t.email, jobCategory:t.jobCategory, status:t.status }); setEditId(t.id); setShowModal(true); }
+  function openEdit(t: Teacher) { if (!isAdmin) return; setForm({ employeeId:t.employeeId, nameAr:t.nameAr, nameEn:t.nameEn, departmentId:t.departmentId, subject:t.subject, email:t.email, jobCategory:t.jobCategory, status:t.status, isNewTeacher:Boolean(t.isNewTeacher) }); setEditId(t.id); setShowModal(true); }
 
   async function handleManualConsolidate() {
     if (!isAdmin || consolidating) return;
@@ -209,6 +211,7 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
       'القسم': getDeptName(t.departmentId, departments),
       'الفئة الوظيفية': t.subject,
       'الورش التدريبية': getTeacherWorkshopsCount(t),
+      'مستجد': t.isNewTeacher ? 'نعم (مستجد)' : 'لا',
       'الحالة': t.status === 'active' ? 'نشط' : 'غير نشط',
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -235,6 +238,28 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
           <option value="">كل الأقسام</option>
           {availableDepts.map(d => <option key={d.id} value={d.id}>{d.nameAr}</option>)}
         </select>
+        <label style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.4rem',
+          padding: '0.4rem 0.75rem',
+          borderRadius: '8px',
+          border: newOnlyF ? '1.5px solid #F59E0B' : '1px solid #CBD5E1',
+          background: newOnlyF ? '#FFFBEB' : '#fff',
+          color: newOnlyF ? '#92400E' : '#334155',
+          fontSize: '0.8rem',
+          fontWeight: 700,
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+        }}>
+          <input
+            type="checkbox"
+            checked={newOnlyF}
+            onChange={e => setNewOnlyF(e.target.checked)}
+            style={{ width: '15px', height: '15px', accentColor: '#D97706', cursor: 'pointer' }}
+          />
+          المستجدون فقط ({teachers.filter(t => Boolean(t.isNewTeacher)).length})
+        </label>
         <button onClick={exportExcel} className="btn btn-ghost">📥 تصدير Excel</button>
         {isAdmin && (
           <button 
@@ -281,7 +306,24 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
                 return (
                   <tr key={t.id} style={{ background: i%2===0?'#fff':'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
                     <td style={{ padding:'0.6rem 0.75rem', fontWeight:700, color:'#64748B', textAlign:'center', width:'45px' }}>{i + 1}</td>
-                    <td style={{ padding:'0.6rem 0.75rem', fontWeight:700, color:'#0F2044' }}>{t.nameAr}</td>
+                    <td style={{ padding:'0.6rem 0.75rem', fontWeight:700, color:'#0F2044' }}>
+                      <span>{t.nameAr}</span>
+                      {t.isNewTeacher && (
+                        <span style={{
+                          marginRight: '0.45rem',
+                          background: '#FEF3C7',
+                          color: '#92400E',
+                          border: '1px solid #FDE68A',
+                          padding: '0.1rem 0.45rem',
+                          borderRadius: '999px',
+                          fontSize: '0.66rem',
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                        }}>
+                          مستجد
+                        </span>
+                      )}
+                    </td>
                     <td style={{ padding:'0.6rem 0.75rem', fontSize:'0.72rem', color:'#475569', fontWeight:600 }}>{t.nameEn}</td>
                     <td style={{ padding:'0.6rem 0.75rem', color:'#374151', fontWeight:600 }}>{getDeptName(t.departmentId, departments)}</td>
                     <td style={{ padding:'0.6rem 0.75rem', color:'#64748B' }}>{t.subject}</td>
@@ -398,6 +440,36 @@ export default function TeachersPage({ currentUser, onViewTeacher, selectedYear 
                   <option value="active">نشط</option>
                   <option value="inactive">غير نشط</option>
                 </select>
+              </div>
+              <div style={{ gridColumn: '1 / -1', marginTop: '0.25rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.6rem',
+                    padding: '0.7rem 0.9rem',
+                    borderRadius: '10px',
+                    border: form.isNewTeacher ? '1.5px solid #F59E0B' : '1.5px solid #CBD5E1',
+                    background: form.isNewTeacher ? '#FFFBEB' : '#F8FAFC',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.isNewTeacher)}
+                    onChange={e => setForm(f => ({ ...f, isNewTeacher: e.target.checked }))}
+                    style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#D97706', cursor: 'pointer' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 800, color: form.isNewTeacher ? '#92400E' : '#0F2044' }}>
+                      معلم مستجد
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>
+                      يُميز المعلم بشارة «مستجد» في قائمة المعلمين وتصدير Excel لتسهيل متابعته وتدريبه التأسيسي.
+                    </div>
+                  </div>
+                </label>
               </div>
             </div>
             <div style={{ display:'flex', gap:'0.75rem', marginTop:'1.25rem', justifyContent:'flex-end' }}>
