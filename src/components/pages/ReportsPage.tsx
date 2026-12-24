@@ -34,6 +34,8 @@ import { printComprehensiveEventsMeetingsReport } from '@/lib/eventsMeetingsRepo
 import { printComprehensiveLmsReport } from '@/lib/comprehensiveReportPrinter';
 import { printSemester1QesComprehensiveReport } from '@/lib/qesSemester1ReportPrinter';
 import { printClassSubjectMonthlyReport } from '@/lib/classSubjectReportPrinter';
+import { isPrimarySemester1, getActiveSemester } from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import * as XLSX from 'xlsx';
 import {
   Monitor, Layers, Award, BookOpen, Target, Sparkles, Zap, ShieldCheck, Cpu, Database, CheckCircle2, ListTodo, GraduationCap, Trophy, BarChart3, Settings, ClipboardList, ShieldAlert, Users, Calendar, Building, Laptop, MapPin, Clock, Printer, Download, FileSpreadsheet, Filter, Search, FileText, ChevronRight, AlertTriangle, ArrowUpDown, PieChart as PieChartIcon, ExternalLink
@@ -993,27 +995,32 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         setAchievements(ach);
         setWorkshops(w);
         setIndividualPDRecords(ipd);
-        // Merge live modelLessonEvals with DEFAULT_EVALUATED_LESSONS so no user-entered or seed lesson is lost
+        // Merge live modelLessonEvals with DEFAULT_EVALUATED_LESSONS ONLY in primary S1 2026-2027
+        const isPrimaryS1 = isPrimarySemester1(selYear);
         const mergedEvalsMap = new Map<string, any>();
         (mle || []).forEach((item: any) => {
           if (item && item.id) mergedEvalsMap.set(item.id, item);
         });
-        DEFAULT_EVALUATED_LESSONS.forEach((defItem: any) => {
-          if (defItem && defItem.id && !mergedEvalsMap.has(defItem.id)) {
-            mergedEvalsMap.set(defItem.id, defItem);
-          }
-        });
+        if (isPrimaryS1) {
+          DEFAULT_EVALUATED_LESSONS.forEach((defItem: any) => {
+            if (defItem && defItem.id && !mergedEvalsMap.has(defItem.id)) {
+              mergedEvalsMap.set(defItem.id, defItem);
+            }
+          });
+        }
         setModelLessonEvals(Array.from(mergedEvalsMap.values()));
 
         const mergedSchedMap = new Map<string, ModelLessonScheduleItem>();
         (mls || []).forEach((item: ModelLessonScheduleItem) => {
           if (item && item.id) mergedSchedMap.set(item.id, item);
         });
-        DEFAULT_SCHEDULED_LESSONS.forEach((defItem: ModelLessonScheduleItem) => {
-          if (defItem && defItem.id && !mergedSchedMap.has(defItem.id)) {
-            mergedSchedMap.set(defItem.id, defItem);
-          }
-        });
+        if (isPrimaryS1) {
+          DEFAULT_SCHEDULED_LESSONS.forEach((defItem: ModelLessonScheduleItem) => {
+            if (defItem && defItem.id && !mergedSchedMap.has(defItem.id)) {
+              mergedSchedMap.set(defItem.id, defItem);
+            }
+          });
+        }
         setModelLessonSchedules(Array.from(mergedSchedMap.values()));
 
         setMeeeRecords(meee);
@@ -1253,13 +1260,13 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       return qesReportData.map((r: any) => ({ name: r.monthName, value: r.ev.totalScore }));
     }
     if (reportType === 'classes_subjects') {
-      return SUBJECTS_LMS_STATS.slice(0, 12).map(s => ({ name: s.name, value: s.solveRate }));
+      return isPrimarySemester1(selYear) ? SUBJECTS_LMS_STATS.slice(0, 12).map(s => ({ name: s.name, value: s.solveRate })) : [];
     }
     if (reportType === 'classes_sections') {
-      return SECTIONS_LMS_STATS.slice(0, 12).map(s => ({ name: s.section, value: s.solveRate }));
+      return isPrimarySemester1(selYear) ? SECTIONS_LMS_STATS.slice(0, 12).map(s => ({ name: s.section, value: s.solveRate })) : [];
     }
     if (reportType === 'classes_grades') {
-      return GRADE_LEVEL_LMS_STATS.map(g => ({ name: g.grade, value: g.solveRate }));
+      return isPrimarySemester1(selYear) ? GRADE_LEVEL_LMS_STATS.map(g => ({ name: g.grade, value: g.solveRate })) : [];
     }
     if (reportType === 'op_plan' && opPlan) {
       return opPlan.objectives.map(obj => {
@@ -1267,7 +1274,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         const done = objActs.filter(a => a.status === 'تم التنفيذ').length;
         return {
           name: obj.code,
-          value: objActs.length > 0 ? Math.round((done / objActs.length) * 100) : 85,
+          value: objActs.length > 0 ? Math.round((done / objActs.length) * 100) : 0,
         };
       });
     }
@@ -1383,8 +1390,16 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       ];
     }
 
-    // 5. Classes & Subjects
+    // 5. Classes & Subjects (strictly isolated to Semester 1 archive until S2 files uploaded)
     if (reportType === 'classes_subjects') {
+      if (!isPrimarySemester1(selYear)) {
+        return [
+          { label: 'إجمالي المواد المشمولة', value: 0, color: '#0F2044', sub: 'لم تُرفع بيانات الفصل بعد' },
+          { label: 'نسبة تغطية الدروس', value: '0%', color: '#10B981', sub: 'بيانات مستقلة للفصل' },
+          { label: 'نسبة تغطية التقييمات', value: '0%', color: '#0284C7', sub: 'بيانات مستقلة للفصل' },
+          { label: 'المادة الأعلى تفاعلاً', value: '—', color: '#7C3AED', sub: 'قيد الرصد' },
+        ];
+      }
       return [
         { label: 'إجمالي المواد المشمولة', value: SUBJECTS_LMS_STATS.length, color: '#0F2044', sub: 'تاسع وعاشر وحادي عشر وثاني عشر' },
         { label: 'نسبة تغطية الدروس', value: `${SEPTEMBER_2026_LMS_METRICS.lessonsCoveragePercent}%`, color: '#10B981', sub: 'تغطية شاملة' },
@@ -1393,6 +1408,14 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       ];
     }
     if (reportType === 'classes_sections') {
+      if (!isPrimarySemester1(selYear)) {
+        return [
+          { label: 'إجمالي الشعب الدراسية', value: 0, color: '#0F2044', sub: 'لم تُرفع بيانات الفصل بعد' },
+          { label: 'إجمالي الطلاب المسجلين', value: '0 طالباً', color: '#0284C7', sub: 'بيانات مستقلة للفصل' },
+          { label: 'الشعبة الأولى بالمدرسة', value: '—', color: '#10B981', sub: 'قيد الرصد' },
+          { label: 'متوسط تفاعل الشعب', value: '0%', color: '#D97706', sub: 'قيد الرصد' },
+        ];
+      }
       return [
         { label: 'إجمالي الشعب الدراسية', value: SECTIONS_LMS_STATS.length, color: '#0F2044', sub: 'شعب مدرسية منتظمة' },
         { label: 'إجمالي الطلاب المسجلين', value: '160 طالباً', color: '#0284C7', sub: 'طاقة استيعابية كاملة' },
@@ -1401,6 +1424,14 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       ];
     }
     if (reportType === 'classes_grades') {
+      if (!isPrimarySemester1(selYear)) {
+        return [
+          { label: 'المستويات الأكاديمية', value: 0, color: '#0F2044', sub: 'لم تُرفع بيانات الفصل بعد' },
+          { label: 'نسبة حل الصف 9', value: '0%', color: '#0284C7', sub: 'قيد الرصد' },
+          { label: 'نسبة حل الصف 10', value: '0%', color: '#10B981', sub: 'قيد الرصد' },
+          { label: 'إجمالي الدروس الرقمية', value: '0 درساً', color: '#7C3AED', sub: 'قيد الرصد' },
+        ];
+      }
       return [
         { label: 'المستويات الأكاديمية', value: GRADE_LEVEL_LMS_STATS.length, color: '#0F2044', sub: 'الصفوف 9 إلى 12' },
         { label: 'نسبة حل الصف 9', value: `${GRADE_LEVEL_LMS_STATS[1]?.solveRate || 71.3}%`, color: '#0284C7', sub: 'تغطية منتظمة' },
@@ -1409,6 +1440,14 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       ];
     }
     if (reportType === 'classes_intervention') {
+      if (!isPrimarySemester1(selYear)) {
+        return [
+          { label: 'مسارات التدخل الأكاديمي', value: '0 مسارات', color: '#EF4444', sub: 'لم تُرفع بيانات الفصل بعد' },
+          { label: 'الطلاب المستهدفون', value: '0 طالباً', color: '#C2410C', sub: 'قيد الرصد' },
+          { label: 'نسبة التحسن المستهدفة', value: '—', color: '#10B981', sub: 'قيد الرصد' },
+          { label: 'المعلمون والمنسقون', value: '0 معلماً', color: '#0284C7', sub: 'قيد الرصد' },
+        ];
+      }
       return [
         { label: 'مسارات التدخل الأكاديمي', value: '5 مسارات', color: '#EF4444', sub: 'دعم فردي ومجموعات' },
         { label: 'الطلاب المستهدفون', value: '34 طالباً', color: '#C2410C', sub: 'متابعة دورية مستمرة' },
@@ -1417,35 +1456,35 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       ];
     }
 
-    // 6. Professional Development (Live Year-Scoped)
+    // 6. Professional Development (Live Year & Semester Scoped)
     if (reportType === 'pd_workshops' || reportType === 'pd_individual') {
-      const wHours = yearWorkshops.reduce((s, w) => s + (Number(w.hours) || 1), 0);
+      const wHours = yearWorkshops.reduce((s, w) => s + (Number(w.hours) || 0), 0);
       const totalAttendance = yearWorkshops.reduce((s, w) => s + (w.attendanceCount || w.attendees?.length || 0), 0);
       const meeeCert = yearMeee.filter(r => r.status === 'حصل على الشهادة').length;
       return [
-        { label: 'ورش العمل الجماعية', value: `${yearWorkshops.length} ورشة`, color: '#0F2044', sub: totalAttendance > 0 ? `${totalAttendance} حضور موثق` : 'تمكين رقمي وتربوي' },
+        { label: 'ورش العمل الجماعية', value: `${yearWorkshops.length} ورشة`, color: '#0F2044', sub: totalAttendance > 0 ? `${totalAttendance} حضور موثق` : 'مخطط / قيد التوثيق' },
         { label: 'جلسات التدريب الفردي', value: `${yearIndividualPD.length} جلسة`, color: '#0284C7', sub: 'دعم تقني وتطبيقي' },
-        { label: 'إجمالي ساعات التدريب', value: `${wHours || 31} ساعة`, color: '#D97706', sub: 'ساعات تدريبية موثقة' },
+        { label: 'إجمالي ساعات التدريب', value: `${wHours} ساعة`, color: '#D97706', sub: 'ساعات تدريبية مسجلة' },
         { label: 'الحاصلون على MEEE', value: `${meeeCert} معلماً`, color: '#10B981', sub: 'معلم مايكروسوفت الخبير' },
       ];
     }
     if (reportType === 'pd_meee') {
       const meeeCert = yearMeee.filter(r => r.status === 'حصل على الشهادة').length;
       const meeeApplied = yearMeee.filter(r => r.status === 'تم التقديم').length;
-      const deptCount = new Set(yearMeee.map(r => r.department)).size || 10;
+      const deptCount = new Set(yearMeee.map(r => r.department)).size;
       return [
         { label: 'المعلمون الخبراء المعتمدون', value: `${meeeCert} معلماً`, color: '#10B981', sub: 'حصل على الشهادة الرسمية' },
         { label: 'إجمالي المسجلين في البرنامج', value: `${yearMeee.length} كادر`, color: '#0F2044', sub: `${deptCount} أقسام مشمولة` },
         { label: 'المتقدمون قيد الاعتماد', value: `${meeeApplied} معلماً`, color: '#0284C7', sub: 'ملفات إنجاز مكتملة' },
-        { label: 'نسبة الاعتماد المدرسي', value: `${yearMeee.length ? Math.round((meeeCert / yearMeee.length) * 100) : 73}%`, color: '#7C3AED', sub: 'تطبيقات الذكاء الاصطناعي' },
+        { label: 'نسبة الاعتماد المدرسي', value: `${yearMeee.length ? Math.round((meeeCert / yearMeee.length) * 100) : 0}%`, color: '#7C3AED', sub: 'تطبيقات الذكاء الاصطناعي' },
       ];
     }
     if (reportType === 'pd_self') {
       const hrs = selfDevRecords.reduce((sum, r) => sum + (r.hours || 0), 0);
       return [
-        { label: 'إجمالي الشهادات المعتمدة', value: selfDevRecords.length || 12, color: '#0F2044', sub: 'شهادات تخصصية دولية' },
-        { label: 'ساعات التطوير الذاتي', value: `${hrs || 78} ساعة`, color: '#0284C7', sub: 'تدريب ذاتي وتطوير مستمر' },
-        { label: 'الجهات والمؤسسات المانحة', value: 'Microsoft, Google, Harvard', color: '#7C3AED', sub: 'جهات اعتماد عالمية' },
+        { label: 'إجمالي الشهادات المعتمدة', value: selfDevRecords.length, color: '#0F2044', sub: 'شهادات تخصصية دولية' },
+        { label: 'ساعات التطوير الذاتي', value: `${hrs} ساعة`, color: '#0284C7', sub: 'تدريب ذاتي وتطوير مستمر' },
+        { label: 'الجهات والمؤسسات المانحة', value: selfDevRecords.length > 0 ? 'Microsoft, Google, Harvard' : '—', color: '#7C3AED', sub: 'جهات اعتماد عالمية' },
         { label: 'منسق المشاريع', value: 'م. أحمد طبيشات', color: '#10B981', sub: 'سجل معتمد' },
       ];
     }
@@ -1619,7 +1658,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
       }));
     } else if (reportType === 'classes_subjects') {
       sheetName = 'تحليل_المواد';
-      rows = SUBJECTS_LMS_STATS.map((s, idx) => ({
+      rows = isPrimarySemester1(selYear) ? SUBJECTS_LMS_STATS.map((s, idx) => ({
         '#': idx + 1,
         'المادة الدراسية': s.name,
         'المعلمون النشطون': s.teachersCount,
@@ -1630,10 +1669,10 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         'معدل التصحيح %': `${s.gradingRate}%`,
         'المعلقات': s.ungraded,
         'الدروس المرفوعة': s.lessonTotal
-      }));
+      })) : [];
     } else if (reportType === 'classes_sections') {
       sheetName = 'تحليل_الشعب';
-      rows = SECTIONS_LMS_STATS.map((s, idx) => ({
+      rows = isPrimarySemester1(selYear) ? SECTIONS_LMS_STATS.map((s, idx) => ({
         '#': idx + 1,
         'الشعبة': s.section,
         'المرحلة': s.grade,
@@ -1644,10 +1683,10 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         'معدل التصحيح %': `${s.gradingRate}%`,
         'الترتيب': s.rank,
         'تصنيف التقييم': s.evalClass
-      }));
+      })) : [];
     } else if (reportType === 'classes_grades') {
       sheetName = 'تحليل_المراحل';
-      rows = GRADE_LEVEL_LMS_STATS.map((g, idx) => ({
+      rows = isPrimarySemester1(selYear) ? GRADE_LEVEL_LMS_STATS.map((g, idx) => ({
         '#': idx + 1,
         'المستوى الدراسي': g.grade,
         'عدد الشعب': g.sectionsCount,
@@ -1657,7 +1696,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         'معدل الحل %': `${g.solveRate}%`,
         'معدل التصحيح %': `${g.gradingRate}%`,
         'الدروس الرقمية': g.totalLessons,
-      }));
+      })) : [];
     } else if (reportType === 'lms_monthly') {
       sheetName = 'تقييم_LMS_الشهري';
       rows = qesReportData.map(({ ev, t, dept, perf }: any, i: number) => ({
@@ -1832,9 +1871,17 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
         {/* Top Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0F2044', margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0F2044', margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <span>📋</span>
               <span>مركز التقارير الرسمية الشاملة لمنظومة التعليم الإلكتروني</span>
+              <span style={{
+                background: getActiveSemester() === 's2' ? '#FDF2F8' : '#E0F2FE',
+                color: getActiveSemester() === 's2' ? '#8A1538' : '#0369A1',
+                border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#BAE6FD'}`,
+                padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 800
+              }}>
+                {SEMESTER_META[getActiveSemester()].label} ({selYear})
+              </span>
             </h2>
             <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.3rem 0 0' }}>
               المنصة المركزية المعتمدة لطباعة وتصدير كافة تقارير التعليم الإلكتروني، الخطة الإجرائية، الحصص المقيمة والمجدولة، ونظام قطر للتعليم.
@@ -2678,8 +2725,8 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           {reportType === 'classes_subjects' && (
             <ReportTable
               headers={['#', 'المادة الدراسية', 'المعلمون النشطون', 'سجلات التقييم', 'إجمالي التقييمات', 'التسليمات', 'معدل الحل %', 'معدل التصحيح %', 'المعلقات', 'الدروس الرقمية']}
-              emptyMsg="لا توجد مواد مسجلة."
-              rows={SUBJECTS_LMS_STATS.map((s, idx) => [
+              emptyMsg="لا توجد بيانات تحليل مواد مرفوعة لهذا الفصل الدراسي بعد."
+              rows={isPrimarySemester1(selYear) ? SUBJECTS_LMS_STATS.map((s, idx) => [
                 <span style={{ fontWeight: 700, color: '#64748B' }}>{idx + 1}</span>,
                 <span style={{ fontWeight: 800, color: '#0F2044' }}>{s.name}</span>,
                 <span style={{ fontWeight: 700 }}>{s.teachersCount}</span>,
@@ -2690,7 +2737,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                 <span style={{ fontWeight: 800, color: '#0284C7' }}>{s.gradingRate}%</span>,
                 <span style={{ fontWeight: 800, color: s.ungraded > 20 ? '#EF4444' : '#10B981' }}>{s.ungraded}</span>,
                 <span style={{ fontWeight: 800 }}>{s.lessonTotal} درس</span>,
-              ])}
+              ]) : []}
             />
           )}
 
@@ -2698,8 +2745,8 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           {reportType === 'classes_sections' && (
             <ReportTable
               headers={['#', 'الشعبة والفصل', 'المرحلة الدراسية', 'عدد الطلاب', 'إجمالي التقييمات', 'التسليمات', 'معدل الحل %', 'معدل التصحيح %', 'الترتيب المدرسي', 'التصنيف']}
-              emptyMsg="لا توجد شعب مسجلة."
-              rows={SECTIONS_LMS_STATS.map((s, idx) => [
+              emptyMsg="لا توجد بيانات شعب مرفوعة لهذا الفصل الدراسي بعد."
+              rows={isPrimarySemester1(selYear) ? SECTIONS_LMS_STATS.map((s, idx) => [
                 <span style={{ fontWeight: 700, color: '#64748B' }}>{idx + 1}</span>,
                 <span style={{ fontWeight: 900, color: '#0F2044' }}>{s.section}</span>,
                 <span style={{ color: '#64748B' }}>{s.grade}</span>,
@@ -2710,7 +2757,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                 <span style={{ fontWeight: 800, color: '#0284C7' }}>{s.gradingRate}%</span>,
                 <span style={{ fontWeight: 900, color: '#0F2044' }}>{s.rank}</span>,
                 <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.6rem', borderRadius: '6px', fontWeight: 800 }}>{s.evalClass}</span>,
-              ])}
+              ]) : []}
             />
           )}
 
@@ -2719,7 +2766,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
             <ReportTable
               headers={['المستوى الدراسي', 'عدد الشعب', 'سجلات التقييم', 'المعلمون النشطون', 'التسليمات المستلمة', 'معدل الحل %', 'معدل التصحيح %', 'الدروس الرقمية المرفوعة']}
               emptyMsg="لا توجد بيانات."
-              rows={GRADE_LEVEL_LMS_STATS.map(g => [
+              rows={isPrimarySemester1(selYear) ? GRADE_LEVEL_LMS_STATS.map(g => [
                 <span style={{ fontWeight: 900, color: '#0F2044' }}>{g.grade}</span>,
                 <span style={{ fontWeight: 700 }}>{g.sectionsCount} شعب</span>,
                 <span>{g.evalRecords}</span>,
@@ -2728,7 +2775,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                 <ProgressBar value={g.solveRate} />,
                 <span style={{ fontWeight: 800, color: '#0284C7' }}>{g.gradingRate}%</span>,
                 <span style={{ fontWeight: 800 }}>{g.totalLessons} درساً</span>,
-              ])}
+              ]) : []}
             />
           )}
 
@@ -2736,13 +2783,13 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
           {reportType === 'classes_intervention' && (
             <ReportTable
               headers={['#', 'مجال التدخل الأكاديمي', 'المادة المستهدفة', 'عدد الطلاب', 'الإجراء المتخذ', 'نسبة التحسن المرجوة', 'المسؤول', 'الحالة']}
-              emptyMsg="لا توجد خطط مسجلة."
-              rows={[
+              emptyMsg="لا توجد خطط تدخل أكاديمي مسجلة لهذا الفصل الدراسي بعد."
+              rows={isPrimarySemester1(selYear) ? [
                 [<span style={{ fontWeight: 700 }}>1</span>, <span style={{ fontWeight: 800, color: '#0F2044' }}>تصفير المعلقات والمتأخرات في الواجبات</span>, <span>الرياضيات واللغة الإنجليزية</span>, <span style={{ fontWeight: 800, color: '#EF4444' }}>14 طالباً</span>, <span>جلسات إرشاد وتخصيص ساعات إسناد مسائية عبر Teams</span>, <span style={{ fontWeight: 800, color: '#10B981' }}>+20%</span>, <span>معلمو المواد والمنسق</span>, <span style={{ background: '#FEF3C7', color: '#92400E', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>جارية</span>],
                 [<span style={{ fontWeight: 700 }}>2</span>, <span style={{ fontWeight: 800, color: '#0F2044' }}>معالجة ضعف تسليم التقييمات الأسبوعية</span>, <span>الفيزياء والكيمياء</span>, <span style={{ fontWeight: 800, color: '#EF4444' }}>9 طلاب</span>, <span>إعادة فتح روابط التقييم وتوجيه رسائل SMS لأولياء الأمور</span>, <span style={{ fontWeight: 800, color: '#10B981' }}>+15%</span>, <span>النائب الأكاديمي ومنسق التعليم الإلكتروني</span>, <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>مكتملة جزئياً</span>],
                 [<span style={{ fontWeight: 700 }}>3</span>, <span style={{ fontWeight: 800, color: '#0F2044' }}>دعم الطلاب الغائبين بعذر مرضي</span>, <span>كافة المواد الأكاديمية</span>, <span style={{ fontWeight: 800, color: '#EF4444' }}>6 طلاب</span>, <span>رفع التسجيلات المرئية للدروس ومشاركتها عبر المنصة</span>, <span style={{ fontWeight: 800, color: '#10B981' }}>+25%</span>, <span>منسق المشاريع</span>, <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>منفذة وموثقة</span>],
                 [<span style={{ fontWeight: 700 }}>4</span>, <span style={{ fontWeight: 800, color: '#0F2044' }}>تفعيل مصادر التعلم التفاعلية</span>, <span>الأحياء والحاسوب</span>, <span style={{ fontWeight: 800, color: '#EF4444' }}>5 طلاب</span>, <span>إسناد مهام تفاعلية وبطاقات استكشافية رقمية</span>, <span style={{ fontWeight: 800, color: '#10B981' }}>+18%</span>, <span>معلمو المادة</span>, <span style={{ background: '#FEF3C7', color: '#92400E', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800 }}>قيد المتابعة</span>],
-              ]}
+              ] : []}
             />
           )}
 
@@ -2944,7 +2991,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                       );
                       const avg = deptEvals.length
                         ? Math.round((deptEvals.reduce((s, e) => s + e.totalScore, 0) / deptEvals.length) * 10) / 10
-                        : 90.5;
+                        : 0;
                       return { d, teacherCount: deptTeachers.length, avg };
                     })
                     .sort((a, b) => b.avg - a.avg)
@@ -2967,7 +3014,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                 <ReportTable
                   headers={['الشعبة', 'الصف', 'عدد الطلاب', 'إجمالي التقييمات', 'التسليمات', 'معدل الحل %', 'المستوى']}
                   emptyMsg="لا توجد بيانات."
-                  rows={SECTIONS_LMS_STATS.slice(0, 10).map(s => [
+                  rows={isPrimarySemester1(selYear) ? SECTIONS_LMS_STATS.slice(0, 10).map(s => [
                     <span style={{ fontWeight: 900, color: '#0F2044' }}>{s.section}</span>,
                     <span>{s.grade}</span>,
                     <span>{s.studentsCount}</span>,
@@ -2975,7 +3022,7 @@ export default function ReportsPage({ currentUser, selectedYear: propYear, onNav
                     <span>{s.submissions}</span>,
                     <ProgressBar value={s.solveRate} />,
                     <span style={{ background: '#DCFCE7', color: '#166534', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 800, fontSize: '0.7rem' }}>{s.evalClass}</span>,
-                  ])}
+                  ]) : []}
                 />
               </div>
             </div>

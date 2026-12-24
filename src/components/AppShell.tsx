@@ -95,8 +95,6 @@ export default function AppShell({ user, onLogout }: Props) {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const handleSystemDataChange = (evt?: Event) => {
-      // Only auto-sync operational plan / semester report inside primary S1 scope unless data exists
-      if (!isPrimarySemester1(selectedYear, selectedSemester)) return;
       const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
       const col = customEvt?.detail?.collection;
       // Skip self-updates from derived summary collections to prevent sync loops
@@ -104,8 +102,11 @@ export default function AppShell({ user, onLogout }: Props) {
 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        // Operational / Strategic Plan syncs independently inside the active semester (S1 OR S2!)
         backgroundSyncOperationalPlan(selectedYear).catch(() => {});
-        backgroundSyncSemesterReports(selectedYear).catch(() => {});
+        if (isPrimarySemester1(selectedYear, selectedSemester)) {
+          backgroundSyncSemesterReports(selectedYear).catch(() => {});
+        }
       }, 1500);
     };
 
@@ -603,30 +604,8 @@ export default function AppShell({ user, onLogout }: Props) {
                           />
                         )
                       )}
-                      {page === 'analytics'  && (
-                        isPrimarySemester1(selectedYear, selectedSemester) ? (
-                          <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />
-                        ) : (
-                          <EmptySemesterState
-                            pageTitle="التحليلات المتقدمة"
-                            academicYear={selectedYear}
-                            semester={selectedSemester}
-                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
-                          />
-                        )
-                      )}
-                      {page === 'reports'    && (
-                        isPrimarySemester1(selectedYear, selectedSemester) ? (
-                          <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />
-                        ) : (
-                          <EmptySemesterState
-                            pageTitle="مركز التقارير الرسمية"
-                            academicYear={selectedYear}
-                            semester={selectedSemester}
-                            onSwitchToS1={() => handleChangeAcademicScope(PRIMARY_DATA_YEAR, 's1')}
-                          />
-                        )
-                      )}
+                      {page === 'analytics'  && <AnalyticsPage currentUser={user} selectedYear={selectedYear} onNavigate={setPage} />}
+                      {page === 'reports'    && <ReportsPage currentUser={user} selectedYear={selectedYear} onNavigate={(p) => setPage(p as Page)} onViewTeacher={goProfile} />}
                       {page === 'semester_report' && (
                         isPrimarySemester1(selectedYear, selectedSemester) ? (
                           <SemesterReportPage currentUser={user} selectedYear={selectedYear} />

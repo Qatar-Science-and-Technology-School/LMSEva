@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, SCHOOL_NAME, isSuperAdmin } from '@/lib/data';
+import { getActiveSemester } from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import {
   OperationalObjective,
@@ -505,6 +507,17 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
                   fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '6px'
                 }}>
                   {selectedYear}
+                </span>
+                <span style={{
+                  background: getActiveSemester() === 's2' ? '#FDF2F8' : '#ECFDF5',
+                  color: getActiveSemester() === 's2' ? '#8A1538' : '#047857',
+                  border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#A7F3D0'}`,
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  padding: '0.2rem 0.65rem',
+                  borderRadius: '6px'
+                }}>
+                  {SEMESTER_META[getActiveSemester()].label}
                 </span>
               </div>
               <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748B' }}>

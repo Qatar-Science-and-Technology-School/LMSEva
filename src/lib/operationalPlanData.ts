@@ -7,7 +7,8 @@ import { db, DailyTask, Achievement, ElearningSms } from './data';
 import { loadEventsMeetings, EventMeetingItem } from './eventsMeetingsData';
 import { loadSelfDevelopmentRecords, SelfDevelopmentRecord } from './selfDevelopmentData';
 import { getCollection, saveCollection, COLLECTIONS, isAuthorizedToSave } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
+import { isPrimarySemester1, getScopedStorageKey, getActiveSemester } from './semesterContext';
+import { SEMESTER_META } from './schoolCalendar';
 import { injectOfficialLetterhead } from './letterhead';
 
 export type ExecutionStatus = 'تم التنفيذ' | 'لم يتم التنفيذ' | 'غير محدد';
@@ -169,6 +170,9 @@ function deduplicateSessions(records: any[]): { executed: number; planned: numbe
 export async function extractLiveSourceActions(academicYear: string = '2026-2027'): Promise<OperationalAction[]> {
   const items: OperationalAction[] = [];
   let orderCounter = 1;
+  const isPrimary = isPrimarySemester1(academicYear);
+  const activeSem = getActiveSemester();
+  const semLabel = SEMESTER_META[activeSem].label;
 
   // 1. Group Workshops (db.getWorkshops)
   try {
@@ -271,24 +275,26 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
   // 3. MEEE Certifications Program (db.getMeeeRecords)
   try {
     const meeeRecords = await db.getMeeeRecords();
-    const relevantMeee = (meeeRecords || []).filter(m => m && (!m.academicYear || m.academicYear === academicYear || m.academicYear === '2025-2026'));
+    const relevantMeee = (meeeRecords || []).filter(m => m && (!m.academicYear || m.academicYear === academicYear || (isPrimary && m.academicYear === '2025-2026')));
     const certifiedCount = relevantMeee.filter(m => m.status === 'حصل على الشهادة' || m.status === 'معتمد').length;
 
-    const sourceId = `meee_program_${academicYear}`;
-    items.push({
-      id: `act_${sourceId}`,
-      objectiveId: 'obj-01',
-      title: 'برنامج تأهيل واعتماد الكوادر الأكاديمية لشهادات خبير مايكروسوفت للتعليم الإبداعي (MIE Expert / MEEE)',
-      targetAudience: 'الهيئة التدريسية والمنسقون الأكاديميون',
-      timeframe: `العام الأكاديمي ${academicYear}`,
-      status: certifiedCount > 0 ? 'تم التنفيذ' : 'غير محدد',
-      notes: `اعتماد وتوثيق شهادات خبراء مايكروسوفت للتعليم الإبداعي لدعم بيئة التميز الرقمي (تم اعتماد ${certifiedCount} معلماً ومنسقاً)`,
-      sourceModule: 'meee',
-      sourceId,
-      sourceLabel: SOURCE_MODULE_LABELS.meee,
-      sourceLink: 'professional_development',
-      order: orderCounter++,
-    });
+    if (isPrimary || relevantMeee.length > 0) {
+      const sourceId = `meee_program_${academicYear}`;
+      items.push({
+        id: `act_${sourceId}`,
+        objectiveId: 'obj-01',
+        title: 'برنامج تأهيل واعتماد الكوادر الأكاديمية لشهادات خبير مايكروسوفت للتعليم الإبداعي (MIE Expert / MEEE)',
+        targetAudience: 'الهيئة التدريسية والمنسقون الأكاديميون',
+        timeframe: `${semLabel} ${academicYear}`,
+        status: certifiedCount > 0 ? 'تم التنفيذ' : 'لم يتم التنفيذ',
+        notes: `اعتماد وتوثيق شهادات خبراء مايكروسوفت للتعليم الإبداعي لدعم بيئة التميز الرقمي (تم اعتماد ${certifiedCount} معلماً ومنسقاً)`,
+        sourceModule: 'meee',
+        sourceId,
+        sourceLabel: SOURCE_MODULE_LABELS.meee,
+        sourceLink: 'professional_development',
+        order: orderCounter++,
+      });
+    }
   } catch (err) {
     console.error('Error fetching MEEE records for operational plan:', err);
   }
@@ -395,7 +401,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
         objectiveId: objId,
         title: `${e.category}: ${e.title}`,
         targetAudience: e.targetAudience || 'الكوادر المعنية والطلبة المستهدفين',
-        timeframe: e.date || 'سبتمبر 2026',
+        timeframe: e.date || (isPrimary ? 'سبتمبر 2026' : semLabel),
         status,
         notes: notes || 'فعالية/اجتماع رسمي مدرج في سجل الفعاليات المعتمد',
         sourceModule: 'events_meetings',
@@ -474,62 +480,66 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
     const modelLessonEvals = await db.getModelLessonEvaluations();
     const relevantLessons = (modelLessonEvals || []).filter(l => l && (!l.academicYear || l.academicYear === academicYear));
 
-    const sourceId = `model_lessons_program_${academicYear}`;
-    items.push({
-      id: `act_${sourceId}`,
-      objectiveId: 'obj-03',
-      title: 'تنفيذ ومتابعة حصص المشاهدة الصفية والدروس النموذجية الموظفة للحلول الرقمية والذكاء الاصطناعي',
-      targetAudience: 'معلمو الأقسام الأكاديمية والطلبة',
-      timeframe: `الفصل الدراسي الأول ${academicYear}`,
-      status: relevantLessons.length > 0 ? 'تم التنفيذ' : 'تم التنفيذ',
-      notes: `تقييم ممارسات التدريس الإلكتروني وتوظيف المنصات التفاعلية وأدوات الذكاء الاصطناعي في الغرف الصفية`,
-      sourceModule: 'model_lessons',
-      sourceId,
-      sourceLabel: SOURCE_MODULE_LABELS.model_lessons,
-      sourceLink: 'model_lessons',
-      order: orderCounter++,
-    });
+    if (isPrimary || relevantLessons.length > 0) {
+      const sourceId = `model_lessons_program_${academicYear}`;
+      items.push({
+        id: `act_${sourceId}`,
+        objectiveId: 'obj-03',
+        title: 'تنفيذ ومتابعة حصص المشاهدة الصفية والدروس النموذجية الموظفة للحلول الرقمية والذكاء الاصطناعي',
+        targetAudience: 'معلمو الأقسام الأكاديمية والطلبة',
+        timeframe: `${semLabel} ${academicYear}`,
+        status: relevantLessons.length > 0 ? 'تم التنفيذ' : 'لم يتم التنفيذ',
+        notes: `تقييم ممارسات التدريس الإلكتروني وتوظيف المنصات التفاعلية وأدوات الذكاء الاصطناعي في الغرف الصفية (عدد الحصص الموثقة: ${relevantLessons.length})`,
+        sourceModule: 'model_lessons',
+        sourceId,
+        sourceLabel: SOURCE_MODULE_LABELS.model_lessons,
+        sourceLink: 'model_lessons',
+        order: orderCounter++,
+      });
+    }
   } catch (err) {
     console.error('Error checking model lessons for operational plan:', err);
   }
 
-  // 9. Academic Monitoring & LMS Interventions (September 2026 QES Reports)
-  try {
-    // Action A: Ongoing monthly QES monitoring
-    const sourceIdA = `lms_monitoring_sep_${academicYear}`;
-    items.push({
-      id: `act_${sourceIdA}`,
-      objectiveId: 'obj-02',
-      title: `المتابعة الدورية الشاملة لرفع الدروس والتقييمات والواجبات على نظام قطر للتعليم (QES)`,
-      targetAudience: 'منسقو ومعلمو جميع الأقسام الأكاديمية',
-      timeframe: `شهرياً (بداية من سبتمبر ${academicYear.split('-')[0]})`,
-      status: 'تم التنفيذ',
-      notes: `تحقيق نسبة تغطية إجمالية 91.9% للمؤشرات ومتابعة الأقسام الأكاديمية بنظام قطر للتعليم`,
-      sourceModule: 'lms_monitoring',
-      sourceId: sourceIdA,
-      sourceLabel: SOURCE_MODULE_LABELS.lms_monitoring,
-      sourceLink: 'evaluation',
-      order: orderCounter++,
-    });
+  // 9. Academic Monitoring & LMS Interventions (Semester 1 2026 QES baseline — strictly isolated to S1)
+  if (isPrimary) {
+    try {
+      // Action A: Ongoing monthly QES monitoring
+      const sourceIdA = `lms_monitoring_sep_${academicYear}`;
+      items.push({
+        id: `act_${sourceIdA}`,
+        objectiveId: 'obj-02',
+        title: `المتابعة الدورية الشاملة لرفع الدروس والتقييمات والواجبات على نظام قطر للتعليم (QES)`,
+        targetAudience: 'منسقو ومعلمو جميع الأقسام الأكاديمية',
+        timeframe: `شهرياً (بداية من سبتمبر ${academicYear.split('-')[0]})`,
+        status: 'تم التنفيذ',
+        notes: `تحقيق نسبة تغطية إجمالية 91.9% للمؤشرات ومتابعة الأقسام الأكاديمية بنظام قطر للتعليم`,
+        sourceModule: 'lms_monitoring',
+        sourceId: sourceIdA,
+        sourceLabel: SOURCE_MODULE_LABELS.lms_monitoring,
+        sourceLink: 'evaluation',
+        order: orderCounter++,
+      });
 
-    // Action B: Academic intervention for lower engagement sections
-    const sourceIdB = `lms_intervention_plan_${academicYear}`;
-    items.push({
-      id: `act_${sourceIdB}`,
-      objectiveId: 'obj-02',
-      title: `خطة التدخل الأكاديمي والدعم الفني للمواد والشعب الدراسية لرفع نسب تفاعل الطلبة على المنصة`,
-      targetAudience: 'شعب ومواد التدخل الأكاديمي والطلبة المستهدفون',
-      timeframe: `طوال العام الأكاديمي ${academicYear}`,
-      status: 'تم التنفيذ',
-      notes: `معالجة الفجوات وتقديم الدعم المباشر للشعب ذات التفاعل المنخفض وتكريم الكوادر والشعب المتميزة`,
-      sourceModule: 'lms_monitoring',
-      sourceId: sourceIdB,
-      sourceLabel: SOURCE_MODULE_LABELS.lms_monitoring,
-      sourceLink: 'class_analysis',
-      order: orderCounter++,
-    });
-  } catch (err) {
-    console.error('Error generating LMS monitoring actions for operational plan:', err);
+      // Action B: Academic intervention for lower engagement sections
+      const sourceIdB = `lms_intervention_plan_${academicYear}`;
+      items.push({
+        id: `act_${sourceIdB}`,
+        objectiveId: 'obj-02',
+        title: `خطة التدخل الأكاديمي والدعم الفني للمواد والشعب الدراسية لرفع نسب تفاعل الطلبة على المنصة`,
+        targetAudience: 'شعب ومواد التدخل الأكاديمي والطلبة المستهدفون',
+        timeframe: `طوال الفصل الدراسي الأول ${academicYear}`,
+        status: 'تم التنفيذ',
+        notes: `معالجة الفجوات وتقديم الدعم المباشر للشعب ذات التفاعل المنخفض وتكريم الكوادر والشعب المتميزة`,
+        sourceModule: 'lms_monitoring',
+        sourceId: sourceIdB,
+        sourceLabel: SOURCE_MODULE_LABELS.lms_monitoring,
+        sourceLink: 'class_analysis',
+        order: orderCounter++,
+      });
+    } catch (err) {
+      console.error('Error generating LMS monitoring actions for operational plan:', err);
+    }
   }
 
   return items;
@@ -692,7 +702,7 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
   }
 
   if (localParsed && (localParsed.actions.length > 0 || !isPrimary)) {
-    return isPrimary ? syncOperationalPlan(localParsed, academicYear, false) : localParsed;
+    return syncOperationalPlan(localParsed, academicYear, false);
   }
 
   // Fallback: Attempt Firestore collection
@@ -710,25 +720,15 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
           syncStatus: 'success',
           academicYear: docState.academicYear || academicYear,
         };
-        return isPrimary ? syncOperationalPlan(cloudState, academicYear, false) : cloudState;
+        return syncOperationalPlan(cloudState, academicYear, false);
       }
     }
   } catch (err) {
     console.warn('Error reading operational plan from Firestore:', err);
   }
 
-  if (!isPrimary) {
-    return {
-      objectives: [],
-      actions: [],
-      excludedSourceIds: [],
-      lastSyncedAt: new Date().toISOString(),
-      syncStatus: 'idle',
-      academicYear,
-    };
-  }
-
-  // If completely empty in S1 2026-2027, perform initial live extraction and seed
+  // Initialize clean strategic objectives framework for ANY semester (including S2),
+  // then sync strictly from that semester's isolated collections (0 S1 records leak in S2!).
   const initialState: OperationalPlanState = {
     objectives: DEFAULT_OPERATIONAL_OBJECTIVES.map(o => ({ ...o })),
     actions: [],
@@ -738,8 +738,7 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
     academicYear,
   };
 
-  // Perform initial sync
-  return syncOperationalPlan(initialState, academicYear, true);
+  return syncOperationalPlan(initialState, academicYear, isPrimary);
 }
 
 export async function saveOperationalPlan(state: OperationalPlanState): Promise<void> {
@@ -1473,7 +1472,7 @@ export function printOfficialOperationalPlan(
       <div class="hdr-sub">دولة قطر — وزارة التربية والتعليم والتعليم العالي</div>
       <div class="hdr-banner">
         الخطة الإجرائية للتعليم الإلكتروني والحلول الرقمية
-        <span class="hdr-year">العام الأكاديمي: ${academicYear}</span>
+        <span class="hdr-year">العام الأكاديمي: ${academicYear} — ${SEMESTER_META[getActiveSemester()].label}</span>
       </div>
       <div class="hdr-sub" style="margin-top: 3px;">مدرسة قطر للعلوم والتكنولوجيا الثانوية للبنين — قسم المشاريع والحلول الرقمية والتعليم الإلكتروني</div>
       <div class="hdr-code">كود الوثيقة: QSTSS-OP-${academicYear} &nbsp;|&nbsp; تاريخ الإصدار: ${printDate}</div>

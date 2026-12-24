@@ -450,7 +450,7 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
           { label: 'الفعاليات والاجتماعات', value: `${yearEvents.length} فعالية`, sub: 'اجتماعات وزيارات ومشاريع', icon: '📅', color: '#0D9488', borderTop: '#0D9488', page: 'events_meetings' },
           { label: 'التعلم عن بعد والبث', value: `${distanceRecords.length} سجل`, sub: 'متابعة الحضور والانضباط الرقمي', icon: '🌐', color: '#0891B2', borderTop: '#0891B2', page: 'distance_learning' },
           { label: 'رسائل E-Learning SMS', value: `${yearSms.length} حملة`, sub: `إجمالي السجل: ${elearningSms.length} رسالة`, icon: '📱', color: '#E11D48', borderTop: '#E11D48', page: 'elearning_sms' },
-          { label: 'مركز التقارير والتحليلات', value: isPrimarySemester1(selYear) ? '21 تقريراً رسمياً' : '0 تقارير مسجلة', sub: isPrimarySemester1(selYear) ? 'تقارير معتمدة جاهزة للطباعة' : 'فارغ حتى إضافة بيانات الفصل', icon: '📋', color: '#1E3A8A', borderTop: '#1E3A8A', page: 'reports' },
+          { label: 'مركز التقارير والتحليلات', value: isPrimarySemester1(selYear) ? '21 تقريراً رسمياً' : `${yearWorkshops.length + yearEvents.length + filteredModelLessons.length} سجلات متاحة`, sub: isPrimarySemester1(selYear) ? 'تقارير معتمدة جاهزة للطباعة' : 'تقارير ورسومات الفصل الثاني الحية', icon: '📋', color: '#1E3A8A', borderTop: '#1E3A8A', page: 'reports' },
         ].map((k, i) => (
           <div key={i} 
             onClick={() => k.page && onNavigate && onNavigate(k.page)}

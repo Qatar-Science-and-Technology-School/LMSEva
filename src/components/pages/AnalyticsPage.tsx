@@ -42,6 +42,8 @@ import { loadOperationalPlan, type OperationalPlanState, type OperationalAction,
 import { loadEventsMeetings, type EventMeetingItem } from '@/lib/eventsMeetingsData';
 import { loadDistanceLearningRecords, type DistanceLearningRecord } from '@/lib/distanceLearningData';
 import { loadSelfDevelopmentRecords, type SelfDevelopmentRecord, SELF_DEV_CATEGORIES } from '@/lib/selfDevelopmentData';
+import { isPrimarySemester1, getActiveSemester } from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import { 
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, 
   Tooltip, Legend, ResponsiveContainer, RadarChart, Radar, PolarGrid, 
@@ -652,10 +654,18 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
       {/* ─── Top Bar Controls (No-Print) ─── */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <h1 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0F2044', margin: 0 }}>
               📈 التحليلات والذكاء الإحصائي الشامل
             </h1>
+            <span style={{
+              background: getActiveSemester() === 's2' ? '#FDF2F8' : '#E0F2FE',
+              color: getActiveSemester() === 's2' ? '#8A1538' : '#0369A1',
+              border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#BAE6FD'}`,
+              padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800
+            }}>
+              {SEMESTER_META[getActiveSemester()].label} ({selYear})
+            </span>
             <span style={{ background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
               رصد حي متكامل
             </span>
@@ -1275,6 +1285,20 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           TAB 4: 🏫 الشعب والمواد الدراسية (Class & Subject LMS Analysis)
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'class_subject' && (() => {
+        if (!isPrimarySemester1(selYear)) {
+          return (
+            <div style={{ ...cardStyle, textAlign: 'center', padding: '3rem 1.5rem', border: '1.5px dashed #CBD5E1' }}>
+              <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🏫</div>
+              <h3 style={{ margin: 0, color: '#0F2044', fontWeight: 900, fontSize: '1.15rem' }}>
+                تحليل الشعب والمواد — {SEMESTER_META[getActiveSemester()].label} ({selYear})
+              </h3>
+              <p style={{ color: '#64748B', fontSize: '0.88rem', marginTop: '0.5rem', maxWidth: '520px', marginInline: 'auto' }}>
+                لا توجد تقارير متابعة نظام قطر للتعليم (الشعب والمواد) مرفوعة لهذا الفصل الدراسي بعد.
+                بيانات الفصل الدراسي الأول مفصولة بالكامل ولا تظهر هنا.
+              </p>
+            </div>
+          );
+        }
         const activeGradeStats =
           lmsAnalysisMonth === 'سبتمبر'
             ? GRADE_LEVEL_LMS_STATS

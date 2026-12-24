@@ -7,7 +7,8 @@ import {
   Edit3, Trash2, Plus, ArrowUp, ArrowDown, RotateCcw, X, Save
 } from 'lucide-react';
 import { OfficialReportHeader } from './PDReports';
-import { isPrimarySemester1, getScopedStorageKey } from '@/lib/semesterContext';
+import { isPrimarySemester1, getScopedStorageKey, getActiveSemester } from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import EmptySemesterState from '@/components/EmptySemesterState';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
@@ -784,6 +785,7 @@ export default function PDPlanTab({
       (!w.academicYear && targetYear === '2026-2027' && (w.date?.includes('2026') || w.date?.includes('2027')))
     );
 
+    const activeSemLabel = SEMESTER_META[getActiveSemester()].label;
     if (yearWorkshops.length > 0) {
       const sortedWorkshops = sortWorkshopsNewestFirst(yearWorkshops);
 
@@ -799,7 +801,7 @@ export default function PDPlanTab({
             ? `${w.targetAudience}${w.targetClasses ? ` (${w.targetClasses})` : ''}${attendeesCount > 0 ? ` — ${attendeesCount} معلماً` : ''}`
             : (w.targetGroup || 'المعلمين'),
           procedure: w.procedure || w.summaryAr || (w.objectives ? w.objectives.split('\n')[0].replace(/^[•\-\*]\s*/, '') : 'عقد ورشة عمل تدريبية وتطبيقية لتمكين المتدربين من الأدوات الرقمية'),
-          timeframe: w.date ? (w.month ? `${w.month} ${w.date}` : w.date) : (w.month || 'الفصل الدراسي الأول'),
+          timeframe: w.date ? (w.month ? `${w.month} ${w.date}` : w.date) : (w.month || activeSemLabel),
           trainer: w.facilitatorName || w.trainerName || w.trainer || 'أحمد طبيشات',
           executionLevel: (w.executionLevel || (isDone ? 'تم' : isInProgress ? 'قيد التنفيذ' : 'مخطط')) as any,
           followUp: w.followUpNotes || (isDone ? 'تم تنفيذ الورشة وتوثيقها - انقر هنا لمطالعة التقرير المعتمد' : 'متابعة الأثر التدريبي والتفعيل الميداني'),
@@ -807,8 +809,8 @@ export default function PDPlanTab({
           externalUrl: w.evidenceUrl || w.evidenceFileUrl
         });
       });
-    } else {
-      // Fallback baseline if DB not yet loaded (sorted newest to oldest)
+    } else if (isPrimarySemester1(targetYear)) {
+      // Fallback baseline ONLY for Semester 1 2026-2027
       const sortedBaseline = [...BASELINE_PLAN_ITEMS_2627].sort((a, b) => {
         const tA = parsePDDateTimestamp(a.timeframe, a.timeframe, targetYear);
         const tB = parsePDDateTimestamp(b.timeframe, b.timeframe, targetYear);
@@ -822,7 +824,7 @@ export default function PDPlanTab({
       r.academicYear === targetYear || 
       (!r.academicYear && targetYear === '2026-2027' && (r.trainingDate?.includes('2026') || r.trainingDate?.includes('2027')))
     );
-    const indToUse = relevantInd.length > 0 ? relevantInd : (targetYear === '2026-2027' ? individualRecords.slice(0, 14) : []);
+    const indToUse = relevantInd.length > 0 ? relevantInd : (isPrimarySemester1(targetYear) ? individualRecords.slice(0, 14) : []);
 
     if (indToUse.length > 0) {
       const sortedInd = sortIndividualRecordsNewestFirst(indToUse);
