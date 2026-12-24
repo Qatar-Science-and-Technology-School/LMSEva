@@ -5,8 +5,8 @@
 // =============================================================================
 
 import { SECTIONS_LMS_STATS } from './lmsReportSeptember2026';
-import { getCollection, saveCollection, saveDocument, deleteDocument, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
+import { getCollection, getCollectionForScope, saveCollectionForScope, saveDocument, deleteDocument, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { getActiveAcademicYear, getActiveSemester, isPrimarySemester1, getScopedStorageKey, resolveScopedCollectionName, type SemesterId } from './semesterContext';
 
 export type DistanceLearningReason =
   | 'عذر طبي'
@@ -552,69 +552,76 @@ export const INITIAL_DISTANCE_LEARNING_RECORDS: DistanceLearningRecord[] = [
 // ─────────────────────────────────────────────────────────────────────────────
 const STORAGE_PREFIX = 'qstss_distance_learning_records_';
 
-export function getDistanceLearningStorageKey(academicYear: string = '2026-2027'): string {
-  return getScopedStorageKey(`${STORAGE_PREFIX}${academicYear}`, academicYear);
+export function getDistanceLearningStorageKey(academicYear: string = '2026-2027', semester?: SemesterId): string {
+  return getScopedStorageKey(`${STORAGE_PREFIX}${academicYear}`, academicYear, semester);
 }
 
-// مزامنة فورية في الخلفية مع Firebase Firestore (للفصل الدراسي الأول الأساسي فقط عند الإقلاع)
-if (typeof window !== 'undefined' && isPrimarySemester1()) {
+// مزامنة فورية في الخلفية مع Firebase Firestore للفصل النشط (الأول أو الثاني)
+if (typeof window !== 'undefined') {
   try {
-    getCollection<DistanceLearningRecord>(COLLECTIONS.distanceLearning).then(cloudItems => {
-      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_distance_learning') !== '1') {
-        const key = getDistanceLearningStorageKey('2026-2027');
+    const initYear = getActiveAcademicYear();
+    const initSem = getActiveSemester();
+    const colName = resolveScopedCollectionName(COLLECTIONS.distanceLearning, initYear, initSem);
+    getCollectionForScope<DistanceLearningRecord>(COLLECTIONS.distanceLearning, initYear, initSem).then(cloudItems => {
+      if (localStorage.getItem(`qstss_pending_${colName}`) === '1') return;
+      if (Array.isArray(cloudItems) && (cloudItems.length > 0 || !isPrimarySemester1(initYear, initSem))) {
+        const key = getDistanceLearningStorageKey(initYear, initSem);
         localStorage.setItem(key, JSON.stringify(cloudItems));
-        window.dispatchEvent(new CustomEvent('qstss_distance_learning_updated', { detail: { academicYear: '2026-2027', count: cloudItems.length } }));
+        window.dispatchEvent(new CustomEvent('qstss_distance_learning_updated', { detail: { academicYear: initYear, semester: initSem, count: cloudItems.length } }));
       }
     }).catch(() => {});
   } catch (e) {}
 }
 
-export function loadDistanceLearningRecords(academicYear: string = '2026-2027'): DistanceLearningRecord[] {
-  if (typeof window === 'undefined') return isPrimarySemester1(academicYear) ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
+export function loadDistanceLearningRecords(academicYear: string = '2026-2027', semester?: SemesterId): DistanceLearningRecord[] {
+  const isPrim = isPrimarySemester1(academicYear, semester);
+  if (typeof window === 'undefined') return isPrim ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
   try {
-    const key = getDistanceLearningStorageKey(academicYear);
+    const key = getDistanceLearningStorageKey(academicYear, semester);
     const stored = localStorage.getItem(key);
     if (stored) {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed)) {
-        if (parsed.length > 0 || !isPrimarySemester1(academicYear)) return parsed;
+        if (parsed.length > 0 || !isPrim) return parsed;
       }
     }
-    if (!isPrimarySemester1(academicYear)) return [];
+    if (!isPrim) return [];
     // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً (الفصل الأول 2026-2027 فقط)
-    saveDistanceLearningRecords(INITIAL_DISTANCE_LEARNING_RECORDS, academicYear);
+    saveDistanceLearningRecords(INITIAL_DISTANCE_LEARNING_RECORDS, academicYear, 's1');
     return INITIAL_DISTANCE_LEARNING_RECORDS;
   } catch (error) {
     console.error('Error loading distance learning records:', error);
-    return isPrimarySemester1(academicYear) ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
+    return isPrim ? INITIAL_DISTANCE_LEARNING_RECORDS : [];
   }
 }
 
 export function saveDistanceLearningRecords(
   records: DistanceLearningRecord[],
-  academicYear: string = '2026-2027'
+  academicYear: string = '2026-2027',
+  semester?: SemesterId
 ): void {
   if (typeof window === 'undefined') return;
   if (!isAuthorizedToSave()) {
     console.warn('[Security] Unauthorized attempt to save distance learning records blocked.');
     return;
   }
+  const targetSem: SemesterId = semester || getActiveSemester();
   try {
-    const key = getDistanceLearningStorageKey(academicYear);
+    const key = getDistanceLearningStorageKey(academicYear, targetSem);
     localStorage.setItem(key, JSON.stringify(records));
     // إرسال حدث مخصص لتحديث أي مكونات أخرى تستمع
-    window.dispatchEvent(new CustomEvent('qstss_distance_learning_updated', { detail: { academicYear, count: records.length } }));
+    window.dispatchEvent(new CustomEvent('qstss_distance_learning_updated', { detail: { academicYear, semester: targetSem, count: records.length } }));
   } catch (error) {
     console.error('Error saving distance learning records to localStorage:', error);
   }
 
-  // حفظ التعديلات في سحابة Firebase Firestore
+  // حفظ التعديلات في سحابة Firebase Firestore أونلاين
   try {
-    saveCollection(COLLECTIONS.distanceLearning, records).catch(err => {
-      console.warn('Error saving distance learning records to Firestore:', err);
+    saveCollectionForScope(COLLECTIONS.distanceLearning, records, academicYear, targetSem).catch(err => {
+      console.error('Error saving distance learning records to Firestore:', err);
     });
   } catch (err) {
-    console.warn('Error triggering Firestore save for distance learning:', err);
+    console.error('Error triggering Firestore save for distance learning:', err);
   }
 }
 

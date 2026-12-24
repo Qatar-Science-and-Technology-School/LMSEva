@@ -14,6 +14,7 @@ import {
 import { SEMESTER_META } from '@/lib/schoolCalendar';
 import { backgroundSyncSemesterReports } from '@/lib/semesterReportSync';
 import { backgroundSyncOperationalPlan } from '@/lib/operationalPlanData';
+import { syncScopedModulesFromFirestore } from '@/lib/cloudScopeSync';
 import { setGlobalPrintOrientation } from '@/lib/letterhead';
 import SchoolCalendarPage from './pages/SchoolCalendarPage';
 import EmptySemesterState from './EmptySemesterState';
@@ -59,8 +60,10 @@ export default function AppShell({ user, onLogout }: Props) {
   useEffect(() => {
     // Keep global scope synced on mount without overriding saved selection
     setActiveAcademicScope(selectedYear, selectedSemester);
+    // Pull live online Firestore updates for the active semester (S1 or S2) across all devices
+    syncScopedModulesFromFirestore(selectedYear, selectedSemester).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectedYear, selectedSemester]);
   const [teacherLang, setTeacherLang] = useState<'ar' | 'en'>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('qstss_teacher_lang') === 'en' ? 'en' : 'ar';
@@ -97,8 +100,14 @@ export default function AppShell({ user, onLogout }: Props) {
     const handleSystemDataChange = (evt?: Event) => {
       const customEvt = evt as CustomEvent<{ collection?: string }> | undefined;
       const col = customEvt?.detail?.collection;
-      // Skip self-updates from derived summary collections to prevent sync loops
-      if (col === COLLECTIONS.semesterReports || col === COLLECTIONS.operationalPlan) return;
+      // Skip self-updates from derived summary collections or cloud pulls to prevent sync loops
+      if (
+        col === COLLECTIONS.semesterReports ||
+        col === COLLECTIONS.operationalPlan ||
+        col?.endsWith(`__${COLLECTIONS.semesterReports}`) ||
+        col?.endsWith(`__${COLLECTIONS.operationalPlan}`) ||
+        col?.startsWith('cloud_sync_')
+      ) return;
 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
@@ -123,7 +132,7 @@ export default function AppShell({ user, onLogout }: Props) {
       if (timer) clearTimeout(timer);
       events.forEach(ev => window.removeEventListener(ev, handleSystemDataChange));
     };
-  }, [isAdmin, isTeacher, selectedYear]);
+  }, [isAdmin, isTeacher, selectedYear, selectedSemester]);
 
   // Automatic official school letterhead orientation detection (Portrait vs Landscape, A4 vs A3)
   const defaultPrintOrientation: 'portrait' | 'landscape' =

@@ -249,44 +249,127 @@ export async function getCollectionForScope<T>(
     return cached.data as T[];
   }
   const localBackup = readLocalBackup<T & { id?: string }>(colName);
+  const isPending = typeof window !== 'undefined' && localStorage.getItem(`qstss_pending_${colName}`) === '1';
+  const deletedSet = getDeletedIds(colName);
   try {
     const q = query(collection(firestore, colName));
     const snapshot = await getDocs(q);
-    const data = snapshot.docs.map(d => ({ ...d.data(), id: d.id })) as (T & { id?: string })[];
+    let data = snapshot.docs.map(d => ({ ...d.data(), id: d.id })) as (T & { id?: string })[];
+    if (deletedSet.size > 0) {
+      data = data.filter(item => !item?.id || !deletedSet.has(String(item.id)));
+    }
+    if (isPending && localBackup && localBackup.length > 0) {
+      const filteredLocal = localBackup.filter(item => !item?.id || !deletedSet.has(String(item.id)));
+      if (isAuthorizedToSave(collectionName)) {
+        saveCollectionForScope(collectionName, filteredLocal as any, academicYear, semester).catch(console.warn);
+      }
+      cache[colName] = { data: filteredLocal, timestamp: Date.now() };
+      return filteredLocal as T[];
+    }
     if (data.length > 0) {
-      cache[colName] = { data, timestamp: Date.now() };
-      return data as T[];
+      writeLocalBackup(colName, data, false);
     }
-    if (localBackup && localBackup.length > 0) {
-      return localBackup as T[];
-    }
-    return [];
-  } catch {
-    return (localBackup || []) as T[];
+    cache[colName] = { data, timestamp: Date.now() };
+    return data as T[];
+  } catch (err) {
+    console.warn(`[getCollectionForScope] Offline fallback for ${colName}:`, err);
+    return (localBackup || []).filter(item => !item?.id || !deletedSet.has(String(item.id))) as T[];
   }
 }
 
 /**
- * Save all documents to an explicit (academicYear, semester) scoped collection.
+ * Save all documents to an explicit (academicYear, semester) scoped collection online in Firebase Firestore.
  */
-export async function saveCollectionForScope<T extends { id: string }>(
+export async function saveCollectionForScope<T extends { id?: string }>(
   collectionName: CollectionName,
   items: T[],
   academicYear: string,
   semester: SemesterId
 ): Promise<void> {
+  if (!isAuthorizedToSave(collectionName)) {
+    console.warn(`[Permission Denied] saveCollectionForScope on ${collectionName} was blocked.`);
+    return;
+  }
+
   const colName = resolveScopedCollectionName(String(collectionName), academicYear, semester);
-  writeLocalBackup(colName, items, true);
-  cache[colName] = { data: items, timestamp: Date.now() };
-  try {
-    const batch = writeBatch(firestore);
-    for (const item of items) {
-      const ref = doc(firestore, colName, item.id);
-      batch.set(ref, JSON.parse(JSON.stringify(item)));
+  const prevLocal = readLocalBackup<T & { id?: string }>(colName);
+  const normalizedData = items.map(item => {
+    const docId = sanitizeDocId(item.id);
+    unmarkIdDeleted(colName, docId);
+    return { ...item, id: docId };
+  });
+  const newDocIds = new Set(normalizedData.map(item => String(item.id)));
+
+  if (prevLocal && Array.isArray(prevLocal)) {
+    prevLocal.forEach(oldItem => {
+      if (oldItem?.id && !newDocIds.has(String(oldItem.id))) {
+        markIdDeleted(colName, String(oldItem.id));
+      }
+    });
+  }
+
+  writeLocalBackup(colName, normalizedData, true);
+  cache[colName] = { data: normalizedData, timestamp: Date.now() };
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`qstss_pending_${colName}`, '1');
+      window.dispatchEvent(
+        new CustomEvent('qstss_data_updated', {
+          detail: { collection: colName, timestamp: Date.now() },
+        })
+      );
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('qstss_live_sync');
+        ch.postMessage({ collection: colName, timestamp: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore
     }
-    await batch.commit();
+  }
+
+  try {
+    const existing = await getDocs(collection(firestore, colName));
+    const toDelete = existing.docs.filter(d => !newDocIds.has(d.id));
+    for (let i = 0; i < toDelete.length; i += 400) {
+      const chunk = toDelete.slice(i, i + 400);
+      const deleteBatch = writeBatch(firestore);
+      chunk.forEach(d => deleteBatch.delete(d.ref));
+      await deleteBatch.commit();
+    }
+
+    for (let i = 0; i < normalizedData.length; i += 400) {
+      const chunk = normalizedData.slice(i, i + 400);
+      try {
+        const batch = writeBatch(firestore);
+        for (const item of chunk) {
+          const docId = sanitizeDocId(item.id);
+          const ref = doc(firestore, colName, docId);
+          const sanitized = sanitizeForFirestore(item);
+          batch.set(ref, { ...sanitized, id: docId } as any, { merge: true });
+        }
+        await batch.commit();
+      } catch (batchErr) {
+        console.warn(`[saveCollectionForScope] Batch commit failed for ${colName}, falling back to single doc writes:`, batchErr);
+        for (const item of chunk) {
+          const docId = sanitizeDocId(item.id);
+          const ref = doc(firestore, colName, docId);
+          const sanitized = sanitizeForFirestore(item);
+          await setDoc(ref, { ...sanitized, id: docId } as any, { merge: true });
+        }
+      }
+    }
+
+    cache[colName] = { data: normalizedData, timestamp: Date.now() };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(`qstss_pending_${colName}`);
+      } catch {
+        // ignore
+      }
+    }
   } catch (err) {
-    console.warn(`[saveCollectionForScope] Error saving ${colName}:`, err);
+    console.error(`[saveCollectionForScope] Error saving ${colName} to Firestore:`, err);
   }
 }
 

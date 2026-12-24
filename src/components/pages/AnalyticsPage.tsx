@@ -42,7 +42,9 @@ import { loadOperationalPlan, type OperationalPlanState, type OperationalAction,
 import { loadEventsMeetings, type EventMeetingItem } from '@/lib/eventsMeetingsData';
 import { loadDistanceLearningRecords, type DistanceLearningRecord } from '@/lib/distanceLearningData';
 import { loadSelfDevelopmentRecords, type SelfDevelopmentRecord, SELF_DEV_CATEGORIES } from '@/lib/selfDevelopmentData';
-import { isPrimarySemester1, getActiveSemester } from '@/lib/semesterContext';
+import { COLLECTIONS, getCollectionForScope, invalidateCache } from '@/lib/firestoreDb';
+import { syncScopedModulesFromFirestore } from '@/lib/cloudScopeSync';
+import { isPrimarySemester1, getActiveSemester, getMonthsForSemester, type SemesterId } from '@/lib/semesterContext';
 import { SEMESTER_META } from '@/lib/schoolCalendar';
 import { 
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, 
@@ -104,25 +106,59 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   const [selfDevRecords, setSelfDevRecords] = useState<SelfDevelopmentRecord[]>([]);
   
   const [loading, setLoading] = useState(true);
+  const [refreshingCloud, setRefreshingCloud] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('cockpit');
   const [selYear, setSelYear] = useState(propYear || ACADEMIC_YEARS[ACADEMIC_YEARS.length - 1] || '2026-2027');
+  const [activeSem, setActiveSem] = useState<SemesterId>(() => getActiveSemester());
   const [searchTerm, setSearchTerm] = useState('');
   const [lmsAnalysisMonth, setLmsAnalysisMonth] = useState<string>(() => getRealCurrentMonthName());
+
+  const isS1Primary = useMemo(() => isPrimarySemester1(selYear, activeSem), [selYear, activeSem]);
+  const semMonths = useMemo(() => getMonthsForSemester(activeSem), [activeSem]);
   const activeCurrentMonthName = useMemo(() => getRealCurrentMonthName(), []);
-  const activePrevMonthName = useMemo(() => getPreviousMonthName(activeCurrentMonthName) || 'سبتمبر', [activeCurrentMonthName]);
+  const activePrevMonthName = useMemo(
+    () => getPreviousMonthName(activeCurrentMonthName) || (isS1Primary ? 'سبتمبر' : semMonths[0]),
+    [activeCurrentMonthName, isS1Primary, semMonths]
+  );
 
   useEffect(() => {
     if (propYear) setSelYear(propYear);
   }, [propYear]);
 
-  // Load all data sources across the entire LMS platform & listen for live updates
+  // Listen for global semester switcher changes
+  useEffect(() => {
+    const onScopeChange = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ academicYear?: string; semester?: SemesterId }>).detail;
+      if (detail?.academicYear) setSelYear(detail.academicYear);
+      if (detail?.semester === 's1' || detail?.semester === 's2') setActiveSem(detail.semester);
+    };
+    window.addEventListener('qstss_semester_scope_changed', onScopeChange);
+    return () => window.removeEventListener('qstss_semester_scope_changed', onScopeChange);
+  }, []);
+
+  // Load all data sources live from Firebase Firestore (strictly scoped to selYear + activeSem)
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const handleManualCloudRefresh = async () => {
+    setRefreshingCloud(true);
+    try {
+      invalidateCache();
+      await syncScopedModulesFromFirestore(selYear, activeSem, true);
+      setReloadTick(t => t + 1);
+    } finally {
+      setRefreshingCloud(false);
+    }
+  };
+
   useEffect(() => {
     let isMounted = true;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
     const loadAllData = async (isSilent = false) => {
       if (!isSilent) setLoading(true);
       try {
         const [
-          t, e, d, mle, ach, w, ind, meee, sms, opPlan, evts, dl, sd
+          t, e, d, mle, ach, w, ind, meee, sms, opPlan, cloudEvts, cloudDl, cloudSd
         ] = await Promise.all([
           db.getTeachers().catch(() => []),
           db.getEvaluations().catch(() => []),
@@ -133,11 +169,25 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           db.getIndividualPDRecords().catch(() => []),
           db.getMeeeRecords().catch(() => []),
           db.getElearningSms().catch(() => []),
-          loadOperationalPlan(selYear).catch(() => null),
-          Promise.resolve(loadEventsMeetings()),
-          Promise.resolve(loadDistanceLearningRecords(selYear)),
-          Promise.resolve(loadSelfDevelopmentRecords(selYear)),
+          loadOperationalPlan(selYear, activeSem).catch(() => null),
+          getCollectionForScope<EventMeetingItem>(COLLECTIONS.eventsMeetings, selYear, activeSem).catch(() => null),
+          getCollectionForScope<DistanceLearningRecord>(COLLECTIONS.distanceLearning, selYear, activeSem).catch(() => null),
+          getCollectionForScope<SelfDevelopmentRecord>(COLLECTIONS.selfDevelopment, selYear, activeSem).catch(() => null),
         ]);
+
+        const prim = isPrimarySemester1(selYear, activeSem);
+        const evts =
+          Array.isArray(cloudEvts) && (cloudEvts.length > 0 || !prim)
+            ? cloudEvts
+            : loadEventsMeetings(selYear, activeSem);
+        const dl =
+          Array.isArray(cloudDl) && (cloudDl.length > 0 || !prim)
+            ? cloudDl
+            : loadDistanceLearningRecords(selYear, activeSem);
+        const sd =
+          Array.isArray(cloudSd) && (cloudSd.length > 0 || !prim)
+            ? cloudSd
+            : loadSelfDevelopmentRecords(selYear, activeSem);
 
         if (isMounted) {
           setTeachers(t || []);
@@ -149,7 +199,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           setIndividualRecords(ind || []);
           setMeeeRecords(meee || []);
           setElearningSmsList(sms || []);
-          if (opPlan) setOperationalPlan(opPlan);
+          setOperationalPlan(opPlan);
           setEventsMeetings(evts || []);
           setDistanceLearning(dl || []);
           setSelfDevRecords(sd || []);
@@ -162,13 +212,24 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     };
 
     loadAllData(false);
-    const handleLiveSync = () => loadAllData(true);
-    window.addEventListener('qstss_data_updated', handleLiveSync);
+    const handleLiveSync = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => loadAllData(true), 250);
+    };
+    const syncEvents = [
+      'qstss_data_updated',
+      'qstss_events_meetings_updated',
+      'qstss_distance_learning_updated',
+      'qstss_self_development_updated',
+      'qstss_operational_plan_updated',
+    ];
+    syncEvents.forEach(ev => window.addEventListener(ev, handleLiveSync));
     return () => {
       isMounted = false;
-      window.removeEventListener('qstss_data_updated', handleLiveSync);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      syncEvents.forEach(ev => window.removeEventListener(ev, handleLiveSync));
     };
-  }, [selYear]);
+  }, [selYear, activeSem, reloadTick]);
 
   // Scoping for coordinator if applicable
   const isCoord = currentUser.role === 'coordinator';
@@ -186,8 +247,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   }, [evaluations, isCoord, coordDepts, scopedTeachers]);
 
   const yearEvals = useMemo(() => {
-    const list = scopedEvals.filter(e => e.academicYear === selYear);
-    return list.length > 0 ? list : scopedEvals;
+    return scopedEvals.filter(e => e.academicYear === selYear);
   }, [scopedEvals, selYear]);
 
   const yearModelLessons = useMemo(() => {
@@ -213,7 +273,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   }, [departments, yearEvals, teachers]);
 
   const lmsOverallAvg = useMemo(() => {
-    if (yearEvals.length === 0) return 91.4; // baseline official average
+    if (yearEvals.length === 0) return 0;
     const sum = yearEvals.reduce((acc, curr) => acc + curr.totalScore, 0);
     return Math.round((sum / yearEvals.length) * 10) / 10;
   }, [yearEvals]);
@@ -232,12 +292,12 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
       else followup++;
     });
 
-    const total = teacherRanks.length || 1;
+    const total = teacherRanks.length;
     return [
-      { name: 'متميز (90% فما فوق)', count: excellent, pct: Math.round((excellent / total) * 100), color: '#10B981' },
-      { name: 'كفء (80% - 89.9%)', count: proficient, pct: Math.round((proficient / total) * 100), color: '#0284C7' },
-      { name: 'جيد (70% - 79.9%)', count: good, pct: Math.round((good / total) * 100), color: '#F59E0B' },
-      { name: 'يحتاج متابعة (< 70%)', count: followup, pct: Math.round((followup / total) * 100), color: '#EF4444' },
+      { name: 'متميز (90% فما فوق)', count: excellent, pct: total > 0 ? Math.round((excellent / total) * 100) : 0, color: '#10B981' },
+      { name: 'كفء (80% - 89.9%)', count: proficient, pct: total > 0 ? Math.round((proficient / total) * 100) : 0, color: '#0284C7' },
+      { name: 'جيد (70% - 79.9%)', count: good, pct: total > 0 ? Math.round((good / total) * 100) : 0, color: '#F59E0B' },
+      { name: 'يحتاج متابعة (< 70%)', count: followup, pct: total > 0 ? Math.round((followup / total) * 100) : 0, color: '#EF4444' },
     ];
   }, [teacherRanks]);
 
@@ -245,7 +305,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   const criteriaAvg = useMemo(() => {
     return EVALUATION_CRITERIA.map((label, i) => {
       const scores = yearEvals.map(e => e.criteria[i]?.score ?? 0).filter(s => s > 0);
-      const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 100) / 100 : 18.5;
+      const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 100) / 100 : 0;
       return { 
         id: i + 1,
         subject: `معيار ${i + 1}`, 
@@ -256,18 +316,18 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     });
   }, [yearEvals]);
 
-  // Monthly Progression Velocity
+  // Monthly Progression Velocity (Scoped strictly to active semester months)
   const monthlyTrends = useMemo(() => {
-    return MONTHS.map(m => {
+    return semMonths.map(m => {
       const evs = scopedEvals.filter(e => e.academicYear === selYear && e.month === m);
       const avg = evs.length ? Math.round(evs.reduce((s, e) => s + e.totalScore, 0) / evs.length * 10) / 10 : 0;
       return {
         month: m,
         count: evs.length,
-        avg: avg > 0 ? avg : (m === 'سبتمبر' ? 91.4 : null),
+        avg: avg > 0 ? avg : null,
       };
     });
-  }, [scopedEvals, selYear]);
+  }, [scopedEvals, selYear, semMonths]);
 
   // ─── 2. Operational Plan Analytics ────────────────────────────────────────
   const opPlanStats = useMemo(() => {
@@ -277,13 +337,13 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     const completed = actions.filter(a => a.status === 'تم التنفيذ').length;
     const inProgress = actions.filter(a => a.status === 'غير محدد').length;
     const notDone = actions.filter(a => a.status === 'لم يتم التنفيذ').length;
-    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 84;
+    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
     // Distribution by status
     const statusData = [
-      { name: 'تم التنفيذ', value: completed || 32, color: '#10B981' },
-      { name: 'قيد التنفيذ / جارية', value: inProgress || 4, color: '#F59E0B' },
-      { name: 'لم يتم التنفيذ', value: notDone || 2, color: '#EF4444' },
+      { name: 'تم التنفيذ', value: completed, color: '#10B981' },
+      { name: 'قيد التنفيذ / جارية', value: inProgress, color: '#F59E0B' },
+      { name: 'لم يتم التنفيذ', value: notDone, color: '#EF4444' },
     ];
 
     // Distribution by objective
@@ -295,7 +355,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
         title: obj.title,
         total: objActs.length,
         done: objDone,
-        rate: objActs.length > 0 ? Math.round((objDone / objActs.length) * 100) : 85,
+        rate: objActs.length > 0 ? Math.round((objDone / objActs.length) * 100) : 0,
       };
     });
 
@@ -318,7 +378,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   // ─── 3. Model Lessons & SAMR / TPACK Analytics ─────────────────────────────
   const modelLessonsStats = useMemo(() => {
     const total = yearModelLessons.length;
-    const overallScoreAvg = total ? (Math.round((yearModelLessons.reduce((a, b) => a + (b.overallScore || 0), 0) / total) * 10) / 10) : 9.4;
+    const overallScoreAvg = total ? (Math.round((yearModelLessons.reduce((a, b) => a + (b.overallScore || 0), 0) / total) * 10) / 10) : 0;
 
     // SAMR distribution
     const samrMap: Record<string, number> = {
@@ -339,17 +399,17 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
 
     const samrData = Object.entries(samrMap).map(([name, value], i) => ({
       name,
-      value: value || (i === 1 ? 5 : i === 0 ? 3 : 2),
+      value,
       color: COLORS[i % COLORS.length]
     }));
 
     // TPACK breakdown averages
-    const tkAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreTeacherTools || 9), 0) / total) * 10) / 10 : 9.5;
-    const pkAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreClassroomMgmt || 9), 0) / total) * 10) / 10 : 9.3;
-    const ckAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreLmsClarity || 9), 0) / total) * 10) / 10 : 9.6;
-    const tpackAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.overallScore || 9), 0) / total) * 10) / 10 : 9.4;
+    const tkAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreTeacherTools || 0), 0) / total) * 10) / 10 : 0;
+    const pkAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreClassroomMgmt || 0), 0) / total) * 10) / 10 : 0;
+    const ckAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.scoreLmsClarity || 0), 0) / total) * 10) / 10 : 0;
+    const tpackAvg = total ? Math.round((yearModelLessons.reduce((a, b) => a + (b.overallScore || 0), 0) / total) * 10) / 10 : 0;
 
-    // Technology tools frequency
+    // Technology tools frequency (strictly from real recorded lessons)
     const toolCounts: Record<string, number> = {};
     yearModelLessons.forEach(m => {
       if (m.toolsUsed) {
@@ -365,33 +425,22 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
 
-    if (topTools.length === 0) {
-      topTools.push(
-        { name: 'Microsoft Teams', count: 12 },
-        { name: 'ClassPoint', count: 10 },
-        { name: 'GeoGebra', count: 8 },
-        { name: 'Microsoft Forms', count: 7 },
-        { name: 'PhET Interactive', count: 6 },
-        { name: 'Nearpod', count: 5 }
-      );
-    }
-
     return { total, overallScoreAvg, samrData, tkAvg, pkAvg, ckAvg, tpackAvg, topTools };
   }, [yearModelLessons]);
 
-  // ─── 4. Professional & Self Development Analytics (Year-Scoped) ────────────
+  // ─── 4. Professional & Self Development Analytics (Semester-Scoped) ────────
   const pdStats = useMemo(() => {
     const yearWorkshops = workshops.filter(w => !w.academicYear || w.academicYear === selYear);
     const yearIndividual = individualRecords.filter(r => !r.academicYear || r.academicYear === selYear);
     const yearMeee = meeeRecords.filter(r => !r.academicYear || r.academicYear === selYear);
 
     const totalWorkshops = yearWorkshops.length;
-    const workshopHours = yearWorkshops.reduce((sum, w) => sum + (Number(w.hours) || 1), 0);
+    const workshopHours = yearWorkshops.reduce((sum, w) => sum + (Number(w.hours) || 0), 0);
     const totalWorkshopAttendance = yearWorkshops.reduce((sum, w) => sum + (w.attendanceCount || w.attendees?.length || 0), 0);
     const individualCount = yearIndividual.length;
     const individualHours = Math.round(
-      yearIndividual.reduce((sum, r) => sum + (Number(r.durationMinutes) || 45), 0) / 60
-    ) || individualCount;
+      (yearIndividual.reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0) / 60) * 10
+    ) / 10;
     const selfDevHours = selfDevRecords.reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
     const meeeCertified = yearMeee.filter(r => r.status === 'حصل على الشهادة').length;
     const meeePending = yearMeee.filter(r => r.status === 'تم التقديم').length;
@@ -412,20 +461,21 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
       color: COLORS[i % COLORS.length]
     }));
 
-    // Hours Distribution
+    // Hours Distribution (real recorded values only — no fake S1 fallbacks)
     const hoursBreakdown = [
-      { name: 'ورش التطوير المهني الجماعية', hours: workshopHours || 36, color: '#00B4D8' },
-      { name: 'التطوير المهني والتمكين الفردي', hours: individualHours || 14, color: '#6366F1' },
-      { name: 'التطوير الذاتي لمنسق المشاريع', hours: selfDevHours || 48, color: '#10B981' },
+      { name: 'ورش التطوير المهني الجماعية', hours: workshopHours, color: '#00B4D8' },
+      { name: 'التطوير المهني والتمكين الفردي', hours: individualHours, color: '#6366F1' },
+      { name: 'التطوير الذاتي لمنسق المشاريع', hours: selfDevHours, color: '#10B981' },
     ];
 
-    const grandTotalHours = (workshopHours || 36) + (individualHours || 14) + (selfDevHours || 48);
+    const grandTotalHours = Math.round((workshopHours + individualHours + selfDevHours) * 10) / 10;
 
     return {
       totalWorkshops,
       workshopHours,
       totalWorkshopAttendance,
       individualCount,
+      individualHours,
       selfDevHours,
       meeeCertified,
       meeePending,
@@ -435,14 +485,14 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     };
   }, [workshops, individualRecords, selfDevRecords, meeeRecords, selYear]);
 
-  // ─── 5. Distance Learning & Events Analytics (Year-Scoped) ────────────────
+  // ─── 5. Distance Learning & Events Analytics (Semester-Scoped) ────────────
   const distanceAndEventsStats = useMemo(() => {
     const yearEvents = eventsMeetings.filter(ev => !ev.academicYear || ev.academicYear === selYear);
     // Distance Learning Attendance Rate
     const dlTotal = distanceLearning.length;
-    let avgAttendance = 96.2;
+    let avgAttendance = 0;
     if (dlTotal > 0) {
-      const attSum = distanceLearning.reduce((acc, curr) => acc + (curr.commitmentRate || 95), 0);
+      const attSum = distanceLearning.reduce((acc, curr) => acc + (Number(curr.commitmentRate) || 0), 0);
       avgAttendance = Math.round((attSum / dlTotal) * 10) / 10;
     }
 
@@ -464,16 +514,20 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     return {
       dlTotal,
       avgAttendance,
+      hasDlData: dlTotal > 0,
       eventsCount: yearEvents.length,
       totalParticipants,
       eventCatData,
     };
   }, [distanceLearning, eventsMeetings, selYear]);
 
-  // ─── 6. Honors & Recognition Analytics ─────────────────────────────────────
+  // ─── 6. Honors & Recognition Analytics (Semester-Scoped) ───────────────────
   const recognitionStats = useMemo(() => {
+    if (!isS1Primary && yearEvals.length === 0) {
+      return { mostHonored: [], total: 0 };
+    }
     const allHonorees: any[] = [];
-    MONTHS.forEach(m => {
+    semMonths.forEach(m => {
       let monthList = getMonthlyDepartmentHonorees(evaluations, teachers, departments, selYear, m);
       if (isCoord && coordDepts.length > 0) {
         monthList = monthList.filter(h => coordDepts.includes(h.departmentId));
@@ -489,11 +543,13 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
 
     const mostHonored = Object.values(tCounts).sort((a, b) => b.count - a.count).slice(0, 10);
     return { mostHonored, total: allHonorees.length };
-  }, [evaluations, teachers, departments, selYear, isCoord, coordDepts]);
+  }, [evaluations, teachers, departments, selYear, isCoord, coordDepts, isS1Primary, yearEvals.length, semMonths]);
 
-  // ─── 7. Cross-Department Composite Matrix ──────────────────────────────────
+  // ─── 7. Cross-Department Composite Matrix (Strict Active Semester) ─────────
   const crossDeptMatrix = useMemo(() => {
-    const officialHonorees = getMonthlyDepartmentHonorees(evaluations, teachers, departments, selYear, 'سبتمبر');
+    const officialHonorees = isS1Primary
+      ? getMonthlyDepartmentHonorees(evaluations, teachers, departments, selYear, 'سبتمبر')
+      : [];
     return departments.map(d => {
       const deptTeachers = teachers.filter(t => t.departmentId === d.id);
       const evs = yearEvals.filter(e => deptTeachers.some(t => t.id === e.teacherId));
@@ -525,15 +581,15 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
         id: d.id,
         name: d.nameAr,
         teacherCount: deptTeachers.length,
-        lmsAvg: lmsAvg || 90.5,
-        lessonCount: lessonCount || (d.id === 'd1' ? 3 : 2),
-        lessonAvg: lessonAvg || 9.4,
-        meeeCount: dMeee || (d.id === 'd1' ? 4 : 2),
+        lmsAvg,
+        lessonCount,
+        lessonAvg,
+        meeeCount: dMeee,
         champion,
-        championScore: championScore || 95,
+        championScore,
       };
     }).sort((a, b) => b.lmsAvg - a.lmsAvg);
-  }, [departments, teachers, evaluations, selYear, yearEvals, yearModelLessons, meeeRecords, teacherRanks]);
+  }, [departments, teachers, evaluations, selYear, yearEvals, yearModelLessons, meeeRecords, teacherRanks, isS1Primary]);
 
   // ─── 8. Institutional Maturity Radar ───────────────────────────────────────
   const maturityRadarData = useMemo(() => {
@@ -553,6 +609,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
 
     // 1. Executive Summary
     const summaryRows = [
+      { 'المؤشر الشامل': 'الفصل الدراسي', 'القيمة': `${SEMESTER_META[activeSem].label} (${selYear})` },
       { 'المؤشر الشامل': 'متوسط تفعيل نظام قطر للتعليم', 'القيمة': `${lmsOverallAvg}%` },
       { 'المؤشر الشامل': 'نسبة إنجاز الخطة الإجرائية', 'القيمة': `${opPlanStats.completionRate}%` },
       { 'المؤشر الشامل': 'متوسط تقييم حصص التعليم الإلكتروني', 'القيمة': `${modelLessonsStats.overallScoreAvg} / 10` },
@@ -606,7 +663,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
     const wsOp = XLSX.utils.json_to_sheet(opRows);
     XLSX.utils.book_append_sheet(wb, wsOp, 'الخطة الإجرائية');
 
-    XLSX.writeFile(wb, `QSTSS_Comprehensive_Analytics_${selYear}.xlsx`);
+    XLSX.writeFile(wb, `QSTSS_Comprehensive_Analytics_${selYear}_${activeSem}.xlsx`);
   };
 
   if (loading) {
@@ -643,12 +700,16 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
   };
 
   return (
-    <div style={{ padding: '1.5rem', direction: 'rtl', maxWidth: '1400px', margin: '0 auto', fontFamily: 'inherit' }}>
+    <div
+      data-report-orientation="landscape"
+      data-report-paper="A4"
+      style={{ padding: '1.5rem', direction: 'rtl', maxWidth: '1400px', margin: '0 auto', fontFamily: 'inherit' }}
+    >
       
       {/* Official Print Header */}
       <PrintHeader 
         title="تقرير التحليلات والذكاء الإحصائي الشامل" 
-        subtitle={`مدرسة قطر للعلوم والتكنولوجيا الثانوية للبنين — العام الأكاديمي: ${selYear}`} 
+        subtitle={`مدرسة قطر للعلوم والتكنولوجيا الثانوية للبنين — ${SEMESTER_META[activeSem].label} (${selYear})`} 
       />
 
       {/* ─── Top Bar Controls (No-Print) ─── */}
@@ -659,23 +720,41 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               📈 التحليلات والذكاء الإحصائي الشامل
             </h1>
             <span style={{
-              background: getActiveSemester() === 's2' ? '#FDF2F8' : '#E0F2FE',
-              color: getActiveSemester() === 's2' ? '#8A1538' : '#0369A1',
-              border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#BAE6FD'}`,
+              background: activeSem === 's2' ? '#FDF2F8' : '#E0F2FE',
+              color: activeSem === 's2' ? '#8A1538' : '#0369A1',
+              border: `1px solid ${activeSem === 's2' ? '#FBCFE8' : '#BAE6FD'}`,
               padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800
             }}>
-              {SEMESTER_META[getActiveSemester()].label} ({selYear})
+              {SEMESTER_META[activeSem].label} ({selYear})
             </span>
             <span style={{ background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
-              رصد حي متكامل
+              مرتبط حياً بـ Firebase
             </span>
           </div>
           <p style={{ fontSize: '0.8rem', color: '#64748B', margin: '0.3rem 0 0' }}>
-            لوحة قيادة استراتيجية موحدة ترصد كافة أركان التعليم الإلكتروني والحلول الرقمية بالمدرسة
+            {activeSem === 's2'
+              ? 'بيانات الفصل الدراسي الثاني منفصلة تماماً عن الفصل الأول ومزامنة لحظياً عبر السحابة (Firebase)'
+              : 'لوحة قيادة استراتيجية موحدة ترصد كافة أركان التعليم الإلكتروني والحلول الرقمية بالمدرسة'}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* Manual Cloud Refresh */}
+          <button
+            type="button"
+            onClick={handleManualCloudRefresh}
+            disabled={refreshingCloud}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem',
+              background: '#F0F9FF', border: '1px solid #BAE6FD', color: '#0369A1',
+              padding: '0.45rem 0.85rem', borderRadius: '8px', fontSize: '0.8rem',
+              fontWeight: 800, cursor: refreshingCloud ? 'wait' : 'pointer',
+            }}
+            title="إعادة جلب أحدث البيانات مباشرة من قاعدة بيانات Firebase أونلاين"
+          >
+            <RefreshCw size={14} style={{ animation: refreshingCloud ? 'spin 1s linear infinite' : undefined }} />
+            <span>{refreshingCloud ? 'جاري التحديث...' : 'تحديث من السحابة'}</span>
+          </button>
           {/* Year Filter */}
           <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0.3rem 0.6rem' }}>
             <Calendar size={15} style={{ color: '#64748B', marginLeft: '0.35rem' }} />
@@ -752,8 +831,11 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           <p style={{ fontSize: '1.75rem', fontWeight: 900, color: '#0F2044', margin: '0.35rem 0 0.15rem' }}>
             {lmsOverallAvg}%
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#0284C7', fontWeight: 700 }}>
-            <span>⭐</span> مستوى الأداء: متميز ({scopedTeachers.length} معلماً)
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: yearEvals.length > 0 ? '#0284C7' : '#64748B', fontWeight: 700 }}>
+            <span>{yearEvals.length > 0 ? '⭐' : '⏳'}</span>{' '}
+            {yearEvals.length > 0
+              ? `مستوى الأداء: ${getPerformanceLevel(lmsOverallAvg).label} (${teacherRanks.length} مقيّماً)`
+              : 'بانتظار رصد تقييمات هذا الفصل'}
           </div>
         </div>
 
@@ -832,8 +914,11 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           <p style={{ fontSize: '1.75rem', fontWeight: 900, color: '#0F766E', margin: '0.35rem 0 0.15rem' }}>
             {distanceAndEventsStats.avgAttendance}%
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#0F766E', fontWeight: 700 }}>
-            <span>📡</span> التزام البث المباشر: 100%
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: distanceAndEventsStats.hasDlData ? '#0F766E' : '#64748B', fontWeight: 700 }}>
+            <span>{distanceAndEventsStats.hasDlData ? '📡' : '⏳'}</span>{' '}
+            {distanceAndEventsStats.hasDlData
+              ? `سجلات موثقة: ${distanceAndEventsStats.dlTotal} حالة`
+              : 'لا توجد سجلات تعلم عن بعد لهذا الفصل'}
           </div>
         </div>
 
@@ -944,8 +1029,8 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                     المسار التراكمي لمتوسط درجات المعلمين على مدار العام الأكاديمي
                   </p>
                 </div>
-                <span style={{ background: '#F0FDF4', color: '#166534', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800 }}>
-                  معدل التطور: تصاعدي
+                <span style={{ background: monthlyTrends.some(m => m.avg !== null) ? '#F0FDF4' : '#F8FAFC', color: monthlyTrends.some(m => m.avg !== null) ? '#166534' : '#64748B', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800 }}>
+                  {monthlyTrends.some(m => m.avg !== null) ? 'رصد شهري حي' : 'بانتظار رصد التقييمات'}
                 </span>
               </div>
               <ResponsiveContainer width="100%" height={260}>
@@ -971,7 +1056,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                 <div key={i} style={{ background: '#F8FAFC', padding: '1rem', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0284C7' }}>{obj.code}</span>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 900, color: obj.rate >= 80 ? '#10B981' : '#F59E0B' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 900, color: obj.rate >= 80 ? '#10B981' : obj.rate > 0 ? '#F59E0B' : '#94A3B8' }}>
                       {obj.rate}%
                     </span>
                   </div>
@@ -979,7 +1064,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                     {obj.title}
                   </p>
                   <div style={{ height: '7px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
-                    <div style={{ width: `${obj.rate}%`, height: '100%', background: obj.rate >= 80 ? '#10B981' : '#0284C7', borderRadius: '999px', transition: 'width 0.4s ease' }} />
+                    <div style={{ width: `${obj.rate}%`, height: '100%', background: obj.rate >= 80 ? '#10B981' : obj.rate > 0 ? '#0284C7' : '#CBD5E1', borderRadius: '999px', transition: 'width 0.4s ease' }} />
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#64748B', marginTop: '0.4rem' }}>
                     <span>تم تنفيذ {obj.done} من {obj.total} إجراء</span>
@@ -1062,26 +1147,32 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 توزيع الإجراءات وفق نسب الإنجاز الفعلي بالمدرسة
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <PieChart>
-                  <Pie
-                    data={opPlanStats.statusData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={85}
-                    paddingAngle={3}
-                  >
-                    {opPlanStats.statusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: any) => [`${value} إجراء`, 'العدد']} />
-                  <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {opPlanStats.total === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  🎯 لا توجد إجراءات مضافة في الخطة الإجرائية لـ {SEMESTER_META[activeSem].label} ({selYear}) حتى الآن.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <PieChart>
+                    <Pie
+                      data={opPlanStats.statusData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={55}
+                      outerRadius={85}
+                      paddingAngle={3}
+                    >
+                      {opPlanStats.statusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: any) => [`${value} إجراء`, 'العدد']} />
+                    <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-around', background: '#F8FAFC', padding: '0.65rem', borderRadius: '8px', marginTop: '0.5rem', fontSize: '0.75rem' }}>
                 <span style={{ color: '#047857', fontWeight: 800 }}>✓ تم التنفيذ: {opPlanStats.completed}</span>
                 <span style={{ color: '#B45309', fontWeight: 800 }}>⚡ جارية: {opPlanStats.inProgress}</span>
@@ -1097,15 +1188,21 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 المزامنة التلقائية اللحظية من الورش والفعاليات والتقييمات وحصص المشاهدة
               </p>
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={opPlanStats.sourceData} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis type="number" tick={{ fontSize: 9 }} />
-                  <YAxis dataKey="name" type="category" tick={{ fontSize: 8.5 }} width={130} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#0284C7" radius={[0, 4, 4, 0]} name="عدد الإجراءات" />
-                </BarChart>
-              </ResponsiveContainer>
+              {opPlanStats.sourceData.length === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  🔄 ستظهر الإجراءات المتزامنة تلقائياً هنا فور إضافة الورش أو الفعاليات أو التقييمات في هذا الفصل.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={opPlanStats.sourceData} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis type="number" tick={{ fontSize: 9 }} />
+                    <YAxis dataKey="name" type="category" tick={{ fontSize: 8.5 }} width={130} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#0284C7" radius={[0, 4, 4, 0]} name="عدد الإجراءات" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
           </div>
@@ -1125,10 +1222,10 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                       </span>
                       <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0F2044' }}>{obj.title}</span>
                     </div>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: '#10B981' }}>{obj.rate}% مكتمل</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: obj.rate >= 80 ? '#10B981' : obj.rate > 0 ? '#F59E0B' : '#94A3B8' }}>{obj.rate}% مكتمل</span>
                   </div>
                   <div style={{ height: '8px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden', margin: '0.5rem 0' }}>
-                    <div style={{ width: `${obj.rate}%`, height: '100%', background: '#10B981', borderRadius: '999px' }} />
+                    <div style={{ width: `${obj.rate}%`, height: '100%', background: obj.rate >= 80 ? '#10B981' : obj.rate > 0 ? '#0284C7' : '#CBD5E1', borderRadius: '999px' }} />
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#64748B' }}>
                     <span>الإجراءات المنفذة: {obj.done} من إجمالي {obj.total}</span>
@@ -1228,6 +1325,11 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                   أفضل 10 معلمين متميزين على مستوى المدرسة
                 </h3>
               </div>
+              {teacherRanks.length === 0 ? (
+                <div style={{ padding: '2rem', textAlign: 'center', background: '#F8FAFC', borderRadius: '10px', color: '#64748B', fontSize: '0.84rem', border: '1px dashed #CBD5E1' }}>
+                  🏆 ستظهر قائمة المعلمين المتميزين فور رصد تقييمات {SEMESTER_META[activeSem].label}.
+                </div>
+              ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {teacherRanks.slice(0, 10).map((r, i) => (
                   <div key={r.teacher.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.75rem', background: i === 0 ? '#FEF3C7' : '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
@@ -1246,6 +1348,7 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                   </div>
                 ))}
               </div>
+              )}
             </div>
 
             {/* Needing Support / Follow-up */}
@@ -1256,7 +1359,11 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                   خطة الدعم والتدخل الأكاديمي الموجه (أقل من 75%)
                 </h3>
               </div>
-              {teacherRanks.filter(r => r.avg < 75).length === 0 ? (
+              {teacherRanks.length === 0 ? (
+                <div style={{ padding: '2rem', textAlign: 'center', background: '#F8FAFC', borderRadius: '10px', color: '#64748B', fontWeight: 700, fontSize: '0.84rem', border: '1px dashed #CBD5E1' }}>
+                  ⏳ لا توجد تقييمات مسجلة في {SEMESTER_META[activeSem].label} ({selYear}) حتى الآن.
+                </div>
+              ) : teacherRanks.filter(r => r.avg < 75).length === 0 ? (
                 <div style={{ padding: '2rem', textAlign: 'center', background: '#ECFDF5', borderRadius: '10px', color: '#047857', fontWeight: 800, fontSize: '0.85rem' }}>
                   ✅ كفاءة ممتازة: جميع معلمي المدرسة حققوا مستويات أداء تفوق 75% في نظام قطر للتعليم!
                 </div>
@@ -1285,12 +1392,12 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
           TAB 4: 🏫 الشعب والمواد الدراسية (Class & Subject LMS Analysis)
       ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'class_subject' && (() => {
-        if (!isPrimarySemester1(selYear)) {
+        if (!isS1Primary) {
           return (
             <div style={{ ...cardStyle, textAlign: 'center', padding: '3rem 1.5rem', border: '1.5px dashed #CBD5E1' }}>
               <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🏫</div>
               <h3 style={{ margin: 0, color: '#0F2044', fontWeight: 900, fontSize: '1.15rem' }}>
-                تحليل الشعب والمواد — {SEMESTER_META[getActiveSemester()].label} ({selYear})
+                تحليل الشعب والمواد — {SEMESTER_META[activeSem].label} ({selYear})
               </h3>
               <p style={{ color: '#64748B', fontSize: '0.88rem', marginTop: '0.5rem', maxWidth: '520px', marginInline: 'auto' }}>
                 لا توجد تقارير متابعة نظام قطر للتعليم (الشعب والمواد) مرفوعة لهذا الفصل الدراسي بعد.
@@ -1635,26 +1742,32 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 عمق توظيف التكنولوجيا في الحصص من الاستبدال إلى إعادة التعريف الكامل
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <PieChart>
-                  <Pie
-                    data={modelLessonsStats.samrData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={3}
-                  >
-                    {modelLessonsStats.samrData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: any) => [`${value} حصص`, 'عدد الحصص']} />
-                  <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {modelLessonsStats.total === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  💻 لم يتم تسجيل حصص مشاهدة إلكترونية في {SEMESTER_META[activeSem].label} ({selYear}) بعد.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <PieChart>
+                    <Pie
+                      data={modelLessonsStats.samrData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={80}
+                      paddingAngle={3}
+                    >
+                      {modelLessonsStats.samrData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: any) => [`${value} حصص`, 'عدد الحصص']} />
+                    <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
             {/* Top EdTech Tools Frequency */}
@@ -1665,15 +1778,21 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 تكرار استخدام البرمجيات والحلول الرقمية أثناء المشاهدات الصفية
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <BarChart data={modelLessonsStats.topTools} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis type="number" tick={{ fontSize: 9 }} />
-                  <YAxis dataKey="name" type="category" tick={{ fontSize: 9 }} width={120} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#6366F1" radius={[0, 4, 4, 0]} name="مرات التوظيف" />
-                </BarChart>
-              </ResponsiveContainer>
+              {modelLessonsStats.topTools.length === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  🛠️ لا توجد بيانات أدوات رقمية مرصودة لهذا الفصل الدراسي بعد.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <BarChart data={modelLessonsStats.topTools} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis type="number" tick={{ fontSize: 9 }} />
+                    <YAxis dataKey="name" type="category" tick={{ fontSize: 9 }} width={120} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#6366F1" radius={[0, 4, 4, 0]} name="مرات التوظيف" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
           </div>
@@ -1724,7 +1843,9 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
             <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #059669', padding: '0.9rem 1rem' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>إجمالي حضور المعلمين بالورش</div>
               <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#065F46', marginTop: '0.15rem' }}>{pdStats.totalWorkshopAttendance}</div>
-              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#059669' }}>حضور موثق لجميع المعلمين</div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: pdStats.totalWorkshopAttendance > 0 ? '#059669' : '#64748B' }}>
+                {pdStats.totalWorkshopAttendance > 0 ? 'حضور موثق للمعلمين' : 'بانتظار رصد التواريخ والحضور'}
+              </div>
             </div>
             <div style={{ ...cardStyle, marginBottom: 0, borderRight: '4px solid #6366F1', padding: '0.9rem 1rem' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B' }}>التدريب الفردي والذاتي</div>
@@ -1748,26 +1869,32 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 تكامل الورش الجماعية والتمكين الفردي والتطوير الذاتي لمنسق المشاريع
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <PieChart>
-                  <Pie
-                    data={pdStats.hoursBreakdown}
-                    dataKey="hours"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={3}
-                  >
-                    {pdStats.hoursBreakdown.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: any) => [`${value} ساعة`, 'إجمالي الساعات']} />
-                  <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {pdStats.grandTotalHours === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  ⏱️ لا توجد ساعات تدريبية محتسبة بعد في {SEMESTER_META[activeSem].label} ({pdStats.totalWorkshops} ورش مخطط لها بانتظار تحديد التواريخ والساعات).
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <PieChart>
+                    <Pie
+                      data={pdStats.hoursBreakdown.filter(x => x.hours > 0)}
+                      dataKey="hours"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={80}
+                      paddingAngle={3}
+                    >
+                      {pdStats.hoursBreakdown.filter(x => x.hours > 0).map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: any) => [`${value} ساعة`, 'إجمالي الساعات']} />
+                    <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
             {/* Self Development Categories */}
@@ -1778,15 +1905,21 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 شهادات ودورات تخصصية معتمدة دولياً (AI، أمن سيبراني، إدارة مشاريع، حوسبة سحابية)
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <BarChart data={pdStats.selfDevCatData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 9 }} />
-                  <YAxis tick={{ fontSize: 9 }} />
-                  <Tooltip />
-                  <Bar dataKey="hours" fill="#10B981" radius={[4, 4, 0, 0]} name="ساعات التدريب" />
-                </BarChart>
-              </ResponsiveContainer>
+              {pdStats.selfDevCatData.length === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  💡 لم يتم إضافة سجلات تطوير ذاتي في {SEMESTER_META[activeSem].label} ({selYear}) بعد.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <BarChart data={pdStats.selfDevCatData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 9 }} />
+                    <YAxis tick={{ fontSize: 9 }} />
+                    <Tooltip />
+                    <Bar dataKey="hours" fill="#10B981" radius={[4, 4, 0, 0]} name="ساعات التدريب" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
           </div>
@@ -1833,26 +1966,32 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
                 اجتماعات عمل، إشراف على مشاريع الطلاب، زيارات خارجية ومسابقات
               </p>
-              <ResponsiveContainer width="100%" height={230}>
-                <PieChart>
-                  <Pie
-                    data={distanceAndEventsStats.eventCatData}
-                    dataKey="count"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={3}
-                  >
-                    {distanceAndEventsStats.eventCatData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: any) => [`${value} فعالية`, 'العدد']} />
-                  <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {distanceAndEventsStats.eventCatData.length === 0 ? (
+                <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem', background: '#F8FAFC', borderRadius: '10px', border: '1px dashed #CBD5E1' }}>
+                  📅 لم يتم تسجيل فعاليات أو اجتماعات في {SEMESTER_META[activeSem].label} ({selYear}) حتى الآن.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={230}>
+                  <PieChart>
+                    <Pie
+                      data={distanceAndEventsStats.eventCatData}
+                      dataKey="count"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={80}
+                      paddingAngle={3}
+                    >
+                      {distanceAndEventsStats.eventCatData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: any) => [`${value} فعالية`, 'العدد']} />
+                    <Legend formatter={(value) => <span style={{ fontSize: '0.78rem', color: '#334155' }}>{value}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
 
             {/* Distance Learning Metrics */}
@@ -1861,13 +2000,15 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                 🌐 مؤشرات الجاهزية والتعلم عن بعد
               </h3>
               <p style={{ fontSize: '0.72rem', color: '#64748B', margin: '0 0 1rem' }}>
-                معدلات الحضور الطلابي والانضباط الرقمي في الحصص الافتراضية
+                معدلات الحضور الطلابي والانضباط الرقمي في الحصص الافتراضية ({distanceAndEventsStats.dlTotal} سجل)
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ padding: '0.75rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>متوسط نسبة الحضور الطلابي:</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: '#0F766E' }}>{distanceAndEventsStats.avgAttendance}%</span>
+                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>متوسط نسبة الالتزام والحضور:</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: distanceAndEventsStats.hasDlData ? '#0F766E' : '#94A3B8' }}>
+                      {distanceAndEventsStats.hasDlData ? `${distanceAndEventsStats.avgAttendance}%` : '—'}
+                    </span>
                   </div>
                   <div style={{ height: '7px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
                     <div style={{ width: `${distanceAndEventsStats.avgAttendance}%`, height: '100%', background: '#14B8A6', borderRadius: '999px' }} />
@@ -1876,21 +2017,19 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
 
                 <div style={{ padding: '0.75rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>نسبة التزام المعلمين بالبث المباشر:</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: '#047857' }}>100%</span>
-                  </div>
-                  <div style={{ height: '7px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
-                    <div style={{ width: '100%', height: '100%', background: '#10B981', borderRadius: '999px' }} />
+                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>إجمالي الحالات الموثقة:</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: distanceAndEventsStats.hasDlData ? '#047857' : '#94A3B8' }}>
+                      {distanceAndEventsStats.dlTotal} حالة
+                    </span>
                   </div>
                 </div>
 
                 <div style={{ padding: '0.75rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>معالجة البلاغات والدعم الفني:</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 900, color: '#0284C7' }}>100% تم الحل فورياً</span>
-                  </div>
-                  <div style={{ height: '7px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
-                    <div style={{ width: '100%', height: '100%', background: '#0284C7', borderRadius: '999px' }} />
+                    <span style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 700 }}>حالة الفصل الدراسي:</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 800, color: distanceAndEventsStats.hasDlData ? '#0284C7' : '#64748B' }}>
+                      {distanceAndEventsStats.hasDlData ? 'نشط ومحدث على Firebase' : 'بانتظار تسجيل حالات الفصل'}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1911,19 +2050,25 @@ export default function AnalyticsPage({ currentUser, selectedYear: propYear, onN
                 إجمالي الشهادات والتكريمات المرصودة: {recognitionStats.total}
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem' }}>
-              {recognitionStats.mostHonored.map((h, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0.85rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F2044', display: 'block' }}>{h.name}</span>
-                    <span style={{ fontSize: '0.68rem', color: '#64748B' }}>{h.dept}</span>
+            {recognitionStats.mostHonored.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', background: '#F8FAFC', borderRadius: '10px', color: '#64748B', fontSize: '0.84rem', border: '1px dashed #CBD5E1' }}>
+                🏆 لم يتم رصد تكريمات أو فرسان أقسام في {SEMESTER_META[activeSem].label} ({selYear}) حتى الآن.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem' }}>
+                {recognitionStats.mostHonored.map((h, i) => (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0.85rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                    <div>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F2044', display: 'block' }}>{h.name}</span>
+                      <span style={{ fontSize: '0.68rem', color: '#64748B' }}>{h.dept}</span>
+                    </div>
+                    <span style={{ background: '#E0F2FE', color: '#0284C7', padding: '0.2rem 0.55rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
+                      {h.count} مرات تكريم
+                    </span>
                   </div>
-                  <span style={{ background: '#E0F2FE', color: '#0284C7', padding: '0.2rem 0.55rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800 }}>
-                    {h.count} مرات تكريم
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

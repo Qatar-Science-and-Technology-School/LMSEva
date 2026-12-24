@@ -4,8 +4,8 @@
 // خاص بالشهادات المهنية والدورات التخصصية لمنسق المشاريع: م. أحمد عادل طبيشات
 // =============================================================================
 
-import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey, type SemesterId } from './semesterContext';
+import { getCollectionForScope, saveCollectionForScope, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { getActiveAcademicYear, getActiveSemester, isPrimarySemester1, getScopedStorageKey, resolveScopedCollectionName, type SemesterId } from './semesterContext';
 import { parsePDDateTimestamp } from './pdData';
 
 export function sortSelfDevRecordsNewestFirst<T extends Partial<SelfDevelopmentRecord>>(list: T[]): T[] {
@@ -928,16 +928,20 @@ export function getSelfDevelopmentStorageKey(academicYear: string = '2026-2027',
   return getScopedStorageKey(`${STORAGE_PREFIX}${academicYear}`, academicYear, semester);
 }
 
-// مزامنة فورية في الخلفية مع Firebase Firestore (للفصل الدراسي الأول الأساسي فقط عند الإقلاع)
-if (typeof window !== 'undefined' && isPrimarySemester1()) {
+// مزامنة فورية في الخلفية مع Firebase Firestore للفصل النشط (الأول أو الثاني)
+if (typeof window !== 'undefined') {
   try {
-    getCollection<SelfDevelopmentRecord>(COLLECTIONS.selfDevelopment).then(cloudItems => {
-      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_self_development') !== '1') {
-        const key = getSelfDevelopmentStorageKey('2026-2027');
-        localStorage.setItem(key, JSON.stringify(cloudItems));
+    const initYear = getActiveAcademicYear();
+    const initSem = getActiveSemester();
+    const colName = resolveScopedCollectionName(COLLECTIONS.selfDevelopment, initYear, initSem);
+    getCollectionForScope<SelfDevelopmentRecord>(COLLECTIONS.selfDevelopment, initYear, initSem).then(cloudItems => {
+      if (localStorage.getItem(`qstss_pending_${colName}`) === '1') return;
+      if (Array.isArray(cloudItems) && (cloudItems.length > 0 || !isPrimarySemester1(initYear, initSem))) {
+        const key = getSelfDevelopmentStorageKey(initYear, initSem);
+        localStorage.setItem(key, JSON.stringify(sortSelfDevRecordsNewestFirst(cloudItems)));
         window.dispatchEvent(
           new CustomEvent('qstss_self_development_updated', {
-            detail: { academicYear: '2026-2027', count: cloudItems.length },
+            detail: { academicYear: initYear, semester: initSem, count: cloudItems.length },
           })
         );
       }
@@ -976,58 +980,61 @@ export function loadSelfDevelopmentRecords(academicYear: string = '2026-2027', s
         }
       }
     }
-    if (!isPrimarySemester1(academicYear)) return [];
+    if (!isPrim) return [];
     // حفظ البيانات الأولية إذا لم تكن موجودة محلياً وسحابياً (الفصل الأول 2026-2027 فقط)
     const sortedInitial = sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS);
-    saveSelfDevelopmentRecords(sortedInitial, academicYear);
+    saveSelfDevelopmentRecords(sortedInitial, academicYear, 's1');
     return sortedInitial;
   } catch (error) {
     console.error('Error loading self development records:', error);
-    return isPrimarySemester1(academicYear) ? sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS) : [];
+    return isPrim ? sortSelfDevRecordsNewestFirst(INITIAL_SELF_DEVELOPMENT_RECORDS) : [];
   }
 }
 
 export function saveSelfDevelopmentRecords(
   records: SelfDevelopmentRecord[],
-  academicYear: string = '2026-2027'
+  academicYear: string = '2026-2027',
+  semester?: SemesterId
 ): void {
   if (typeof window === 'undefined') return;
   if (!isAuthorizedToSave()) {
     console.warn('[Security] Unauthorized attempt to save self development records blocked.');
     return;
   }
+  const targetSem: SemesterId = semester || getActiveSemester();
   const sortedRecords = sortSelfDevRecordsNewestFirst(records);
   try {
-    const key = getSelfDevelopmentStorageKey(academicYear);
+    const key = getSelfDevelopmentStorageKey(academicYear, targetSem);
     localStorage.setItem(key, JSON.stringify(sortedRecords));
     // إرسال حدث مخصص لتحديث الخطة الإجرائية وبقية المكونات
     window.dispatchEvent(
       new CustomEvent('qstss_self_development_updated', {
-        detail: { academicYear, count: sortedRecords.length },
+        detail: { academicYear, semester: targetSem, count: sortedRecords.length },
       })
     );
   } catch (error) {
     console.error('Error saving self development records to localStorage:', error);
   }
 
-  // حفظ التعديلات في سحابة Firebase Firestore
+  // حفظ التعديلات في سحابة Firebase Firestore أونلاين
   try {
-    saveCollection(COLLECTIONS.selfDevelopment, sortedRecords).catch(err => {
-      console.warn('Error saving self development records to Firestore:', err);
+    saveCollectionForScope(COLLECTIONS.selfDevelopment, sortedRecords, academicYear, targetSem).catch(err => {
+      console.error('Error saving self development records to Firestore:', err);
     });
   } catch (err) {
-    console.warn('Error triggering Firestore save for self development:', err);
+    console.error('Error triggering Firestore save for self development:', err);
   }
 }
 
-export function resetSelfDevelopmentRecords(academicYear: string = '2026-2027'): SelfDevelopmentRecord[] {
-  if (!isPrimarySemester1(academicYear)) {
+export function resetSelfDevelopmentRecords(academicYear: string = '2026-2027', semester?: SemesterId): SelfDevelopmentRecord[] {
+  const targetSem: SemesterId = semester || getActiveSemester();
+  if (!isPrimarySemester1(academicYear, targetSem)) {
     if (!isAuthorizedToSave()) return [];
-    saveSelfDevelopmentRecords([], academicYear);
+    saveSelfDevelopmentRecords([], academicYear, targetSem);
     return [];
   }
   if (!isAuthorizedToSave()) return INITIAL_SELF_DEVELOPMENT_RECORDS;
-  saveSelfDevelopmentRecords(INITIAL_SELF_DEVELOPMENT_RECORDS, academicYear);
+  saveSelfDevelopmentRecords(INITIAL_SELF_DEVELOPMENT_RECORDS, academicYear, 's1');
   return INITIAL_SELF_DEVELOPMENT_RECORDS;
 }
 

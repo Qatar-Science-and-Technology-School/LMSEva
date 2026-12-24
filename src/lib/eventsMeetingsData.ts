@@ -3,8 +3,8 @@
 // Events & Meetings Data Model, Seed Data, and Storage Helpers
 // التقرير الشهري المعتمد لشهر سبتمبر 2026م (العام الأكاديمي 2026-2027)
 // =============================================================================
-import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey, type SemesterId } from './semesterContext';
+import { getCollectionForScope, saveCollectionForScope, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
+import { getActiveAcademicYear, getActiveSemester, isPrimarySemester1, getScopedStorageKey, resolveScopedCollectionName, type SemesterId } from './semesterContext';
 import { enrichEventMeeting } from './pdEventsEnrichment';
 
 export type EventCategory = 'اجتماع' | 'فعالية' | 'زيارة' | 'ورشة' | 'مسابقة' | 'مهمة';
@@ -777,14 +777,19 @@ const LOCAL_STORAGE_KEY = 'qstss_events_meetings_september_2026_v5';
 const getEventsKey = (academicYear?: string, semester?: SemesterId) =>
   getScopedStorageKey(LOCAL_STORAGE_KEY, academicYear, semester);
 
-// Background sync from Firestore to keep local storage updated (S1 primary only at module init)
-if (typeof window !== 'undefined' && isPrimarySemester1()) {
+// Background sync from Firestore to keep local storage updated for the active semester (S1 & S2)
+if (typeof window !== 'undefined') {
   try {
-    getCollection<EventMeetingItem>(COLLECTIONS.eventsMeetings).then(cloudItems => {
-      if (isPrimarySemester1() && cloudItems && cloudItems.length > 0 && localStorage.getItem('qstss_pending_events_meetings') !== '1') {
+    const initYear = getActiveAcademicYear();
+    const initSem = getActiveSemester();
+    const initKey = getEventsKey(initYear, initSem);
+    const colName = resolveScopedCollectionName(COLLECTIONS.eventsMeetings, initYear, initSem);
+    getCollectionForScope<EventMeetingItem>(COLLECTIONS.eventsMeetings, initYear, initSem).then(cloudItems => {
+      if (localStorage.getItem(`qstss_pending_${colName}`) === '1') return;
+      if (Array.isArray(cloudItems) && (cloudItems.length > 0 || !isPrimarySemester1(initYear, initSem))) {
         const enrichedCloud = cloudItems.map(enrichEventMeeting);
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(enrichedCloud));
-        window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated'));
+        localStorage.setItem(initKey, JSON.stringify(enrichedCloud));
+        window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated', { detail: { academicYear: initYear, semester: initSem } }));
       }
     }).catch(() => {});
   } catch (e) {}
@@ -812,29 +817,31 @@ export function loadEventsMeetings(academicYear?: string, semester?: SemesterId)
   const enrichedInitial = INITIAL_EVENTS_MEETINGS.map(enrichEventMeeting);
   try {
     localStorage.setItem(key, JSON.stringify(enrichedInitial));
-    saveCollection(COLLECTIONS.eventsMeetings, enrichedInitial).catch(() => {});
+    saveCollectionForScope(COLLECTIONS.eventsMeetings, enrichedInitial, '2026-2027', 's1').catch(() => {});
   } catch (e) {}
   return enrichedInitial;
 }
 
-export function saveEventsMeetings(items: EventMeetingItem[]): void {
+export function saveEventsMeetings(items: EventMeetingItem[], academicYear?: string, semester?: SemesterId): void {
   if (typeof window === 'undefined') return;
   if (!isAuthorizedToSave()) {
     console.warn('[Security] Unauthorized attempt to save events and meetings blocked.');
     return;
   }
+  const targetYear = academicYear || getActiveAcademicYear();
+  const targetSem: SemesterId = semester || getActiveSemester();
   try {
-    localStorage.setItem(getEventsKey(), JSON.stringify(items));
-    window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated'));
+    localStorage.setItem(getEventsKey(targetYear, targetSem), JSON.stringify(items));
+    window.dispatchEvent(new CustomEvent('qstss_events_meetings_updated', { detail: { academicYear: targetYear, semester: targetSem } }));
   } catch (err) {
     console.error('Error saving events & meetings to localStorage:', err);
   }
-  // Save to Firebase Firestore cloud storage
+  // Save to Firebase Firestore cloud storage online for the active/specified semester scope
   try {
-    saveCollection(COLLECTIONS.eventsMeetings, items).catch(err => {
-      console.warn('Error saving events & meetings to Firestore:', err);
+    saveCollectionForScope(COLLECTIONS.eventsMeetings, items, targetYear, targetSem).catch(err => {
+      console.error('Error saving events & meetings to Firestore:', err);
     });
   } catch (err) {
-    console.warn('Error triggering Firestore save for events & meetings:', err);
+    console.error('Error triggering Firestore save for events & meetings:', err);
   }
 }
