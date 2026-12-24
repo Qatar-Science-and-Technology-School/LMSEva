@@ -1,5 +1,5 @@
 import { firestore } from './firebase';
-import { resolveScopedCollectionName, isPrimarySemester1 } from './semesterContext';
+import { resolveScopedCollectionName, isPrimarySemester1, type SemesterId } from './semesterContext';
 import {
   collection,
   doc,
@@ -231,6 +231,62 @@ export function notifyDataUpdated(collectionName: string) {
     } catch {
       // ignore
     }
+  }
+}
+
+/**
+ * Read-only fetch of ANY collection scoped strictly to an explicit (academicYear, semester)
+ * without mutating the active global semester scope.
+ */
+export async function getCollectionForScope<T>(
+  collectionName: CollectionName,
+  academicYear: string,
+  semester: SemesterId
+): Promise<T[]> {
+  const colName = resolveScopedCollectionName(String(collectionName), academicYear, semester);
+  const cached = cache[colName];
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data as T[];
+  }
+  const localBackup = readLocalBackup<T & { id?: string }>(colName);
+  try {
+    const q = query(collection(firestore, colName));
+    const snapshot = await getDocs(q);
+    const data = snapshot.docs.map(d => ({ ...d.data(), id: d.id })) as (T & { id?: string })[];
+    if (data.length > 0) {
+      cache[colName] = { data, timestamp: Date.now() };
+      return data as T[];
+    }
+    if (localBackup && localBackup.length > 0) {
+      return localBackup as T[];
+    }
+    return [];
+  } catch {
+    return (localBackup || []) as T[];
+  }
+}
+
+/**
+ * Save all documents to an explicit (academicYear, semester) scoped collection.
+ */
+export async function saveCollectionForScope<T extends { id: string }>(
+  collectionName: CollectionName,
+  items: T[],
+  academicYear: string,
+  semester: SemesterId
+): Promise<void> {
+  const colName = resolveScopedCollectionName(String(collectionName), academicYear, semester);
+  writeLocalBackup(colName, items, true);
+  cache[colName] = { data: items, timestamp: Date.now() };
+  try {
+    const batch = writeBatch(firestore);
+    for (const item of items) {
+      const ref = doc(firestore, colName, item.id);
+      batch.set(ref, JSON.parse(JSON.stringify(item)));
+    }
+    await batch.commit();
+  } catch (err) {
+    console.warn(`[saveCollectionForScope] Error saving ${colName}:`, err);
   }
 }
 

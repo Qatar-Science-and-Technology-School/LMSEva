@@ -40,8 +40,16 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
   // Permission check: ONLY a.tubaishat1704@education.qa has full admin/edit rights
   const isAdmin = isSuperAdmin(currentUser);
 
-  // Core State
-  const [state, setState] = useState<OperationalPlanState | null>(null);
+  // Core State — strictly isolated S1 & S2 plans loaded side-by-side
+  const [s1State, setS1State] = useState<OperationalPlanState | null>(null);
+  const [s2State, setS2State] = useState<OperationalPlanState | null>(null);
+  const [viewSection, setViewSection] = useState<'both' | 's1' | 's2'>('both');
+  const [activeEditSem, setActiveEditSem] = useState<'s1' | 's2'>(() => getActiveSemester());
+  const state = activeEditSem === 's1' ? s1State : s2State;
+  const setState = (next: OperationalPlanState | null) => {
+    if (activeEditSem === 's1') setS1State(next);
+    else setS2State(next);
+  };
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<'interactive' | 'print_preview'>('interactive');
@@ -82,47 +90,48 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
   const [newActStatus, setNewActStatus] = useState<ExecutionStatus>('تم التنفيذ');
   const [newActNotes, setNewActNotes] = useState('');
 
-  // ─── Initial Load & Auto-Sync ──────────────────────────────────────────────
-  useEffect(() => {
-    let isMounted = true;
-    async function init() {
-      setLoading(true);
-      try {
-        const loaded = await loadOperationalPlan(selectedYear);
-        if (isMounted) {
-          setState(loaded);
-          // Set default objective for new action
-          if (loaded.objectives.length > 0) {
-            setNewActObjectiveId(loaded.objectives[0].id);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load operational plan:', err);
-      } finally {
-        if (isMounted) setLoading(false);
+  // ─── Initial Load & Auto-Sync (BOTH Semesters side-by-side, strictly isolated) ──
+  const refreshBothSemesters = async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const [s1, s2] = await Promise.all([
+        loadOperationalPlan(selectedYear, 's1'),
+        loadOperationalPlan(selectedYear, 's2'),
+      ]);
+      setS1State(s1);
+      setS2State(s2);
+      const activeTarget = activeEditSem === 's1' ? s1 : s2;
+      if (activeTarget.objectives.length > 0 && !newActObjectiveId) {
+        setNewActObjectiveId(activeTarget.objectives[0].id);
       }
+    } catch (err) {
+      console.error('Failed to load operational plans:', err);
+    } finally {
+      if (showSpinner) setLoading(false);
     }
-    init();
-    return () => {
-      isMounted = false;
-    };
+  };
+
+  useEffect(() => {
+    refreshBothSemesters(true);
   }, [selectedYear]);
 
   // Live continuous sync: automatically pull additions/updates from ANY connected LMS module
   useLiveDataSync(() => {
     if (syncing) return;
-    loadOperationalPlan(selectedYear)
-      .then(updated => setState(updated))
-      .catch(() => {});
+    refreshBothSemesters(false).catch(() => {});
   }, { ignoreCollections: ['semester_reports', 'operational_plan'], debounceMs: 700 });
 
   // Manual continuous sync
   const handleManualSync = async () => {
-    if (!state || !isAdmin || syncing) return;
+    if (!isAdmin || syncing) return;
     setSyncing(true);
     try {
-      const updated = await syncOperationalPlan(state, selectedYear);
-      setState(updated);
+      const [u1, u2] = await Promise.all([
+        syncOperationalPlan(s1State, selectedYear, true, 's1'),
+        syncOperationalPlan(s2State, selectedYear, true, 's2'),
+      ]);
+      setS1State(u1);
+      setS2State(u2);
     } catch (err) {
       console.error('Manual sync failed:', err);
     } finally {
@@ -256,7 +265,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     if (!state || !isAdmin || !newObjTitle.trim()) return;
     const updated = addObjective(state, newObjTitle, newObjCode, newObjDesc);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setNewObjTitle('');
     setNewObjCode('');
     setNewObjDesc('');
@@ -280,7 +289,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
       description: editObjDesc.trim(),
     });
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setEditingObjective(null);
   };
 
@@ -289,7 +298,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     const reassignId = deleteReassignToId === 'DELETE_ACTIONS' ? undefined : deleteReassignToId;
     const updated = deleteObjective(state, deletingObjectiveId, reassignId);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setDeletingObjectiveId(null);
     setDeleteReassignToId('DELETE_ACTIONS');
   };
@@ -304,7 +313,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     const updated = reorderObjectives(state, index, targetIndex);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
   };
 
   // ─── Action Handlers (Add / Edit / Toggle / Delete / Reorder) ───────────────
@@ -312,7 +321,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     if (!state || !isAdmin) return;
     const updated = toggleActionStatus(state, actionId);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
   };
 
   const handleAddActionSubmit = async (e: React.FormEvent) => {
@@ -327,7 +336,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
       notes: newActNotes,
     });
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setNewActTitle('');
     setNewActAudience('');
     setNewActTimeframe('');
@@ -347,7 +356,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
       objectiveId: editingAction.objectiveId,
     });
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setEditingAction(null);
   };
 
@@ -355,7 +364,7 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     if (!state || !isAdmin) return;
     const updated = restoreActionOriginalValues(state, actionId);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     if (editingAction && editingAction.id === actionId) {
       const refreshed = updated.actions.find(a => a.id === actionId);
       if (refreshed) setEditingAction(refreshed);
@@ -366,14 +375,14 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
     if (!state || !isAdmin || !deletingActionId) return;
     const updated = deleteAction(state, deletingActionId);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
     setDeletingActionId(null);
   };
 
   const handleRestoreExcluded = async (sourceId: string) => {
     if (!state || !isAdmin) return;
     const unexcluded = restoreExcludedAction(state, sourceId);
-    const reSynced = await syncOperationalPlan(unexcluded, selectedYear);
+    const reSynced = await syncOperationalPlan(unexcluded, selectedYear, true, activeEditSem);
     setState(reSynced);
   };
 
@@ -391,13 +400,13 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
 
     const updated = reorderActions(state, globalFrom, globalTo);
     setState(updated);
-    await saveOperationalPlan(updated);
+    await saveOperationalPlan(updated, activeEditSem);
   };
 
   // Launch official printout
   const handlePrintOfficial = () => {
     if (state) {
-      printOfficialOperationalPlan(state, { academicYear: selectedYear });
+      printOfficialOperationalPlan(state, { academicYear: selectedYear, semester: activeEditSem });
     }
   };
 
@@ -660,8 +669,163 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
         </div>
       </div>
 
+      {/* ─── Dual-Semester Two-Section Switcher (الفصل الأول + الفصل الثاني) ─── */}
+      <div className="no-print" style={{ maxWidth: '1600px', margin: '1rem auto 0', padding: '0 1.5rem' }}>
+        <div style={{
+          display: 'flex',
+          gap: '0.6rem',
+          flexWrap: 'wrap',
+          background: '#FFFFFF',
+          border: '1.5px solid #E2E8F0',
+          borderRadius: '14px',
+          padding: '0.65rem 0.9rem',
+          boxShadow: '0 2px 8px rgba(15,32,68,0.04)',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setViewSection('both')}
+              style={{
+                padding: '0.5rem 1rem', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                fontWeight: 900, fontSize: '0.84rem',
+                background: viewSection === 'both' ? 'linear-gradient(135deg, #0F2044 0%, #8A1538 100%)' : '#F1F5F9',
+                color: viewSection === 'both' ? '#FFFFFF' : '#334155',
+              }}
+            >
+              📑 عرض القسمين معاً (الفصل الأول + الثاني)
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveEditSem('s1'); setViewSection('s1'); }}
+              style={{
+                padding: '0.5rem 1rem', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                fontWeight: 800, fontSize: '0.82rem',
+                background: viewSection === 's1' ? '#0F2044' : '#E0F2FE',
+                color: viewSection === 's1' ? '#FFFFFF' : '#0369A1',
+              }}
+            >
+              📘 القسم الأول: الفصل الدراسي الأول ({s1State?.actions.length || 0} إجراء)
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveEditSem('s2'); setViewSection('s2'); }}
+              style={{
+                padding: '0.5rem 1rem', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                fontWeight: 800, fontSize: '0.82rem',
+                background: viewSection === 's2' ? '#8A1538' : '#FDF2F8',
+                color: viewSection === 's2' ? '#FFFFFF' : '#8A1538',
+              }}
+            >
+              📕 القسم الثاني: الفصل الدراسي الثاني ({s2State?.actions.length || 0} إجراء)
+            </button>
+          </div>
+
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748B' }}>
+            أي ورشة أو فعالية أو مهمة تُضاف خلال الفصل الثاني تُحدّث القسم الثاني تلقائياً دون التأثير على الفصل الأول
+          </span>
+        </div>
+
+        {/* Two-Section Side-by-Side / Stacked Executive View */}
+        {viewSection === 'both' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.25rem', marginTop: '1rem' }}>
+            {([
+              { sem: 's1' as const, label: 'القسم الأول: الخطة الإجرائية — الفصل الدراسي الأول', range: '1 سبتمبر – 18 ديسمبر', data: s1State, color: '#0F2044', bg: '#F0F9FF', border: '#BAE6FD' },
+              { sem: 's2' as const, label: 'القسم الثاني: الخطة الإجرائية — الفصل الدراسي الثاني', range: '1 يناير – 27 يونيو', data: s2State, color: '#8A1538', bg: '#FDF2F8', border: '#FBCFE8' },
+            ]).map(sec => {
+              const acts = sec.data?.actions || [];
+              const done = acts.filter(a => a.status === 'تم التنفيذ').length;
+              const pending = acts.filter(a => a.status === 'لم يتم التنفيذ').length;
+              const pct = done + pending > 0 ? Math.round((done / (done + pending)) * 100) : 0;
+              return (
+                <div key={sec.sem} style={{ background: '#FFFFFF', borderRadius: '16px', border: `2px solid ${sec.border}`, overflow: 'hidden', boxShadow: '0 4px 16px rgba(15,32,68,0.05)' }}>
+                  <div style={{ background: sec.color, color: '#FFFFFF', padding: '0.85rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900 }}>{sec.label} ({selectedYear})</h2>
+                      <div style={{ fontSize: '0.74rem', opacity: 0.9, marginTop: '2px' }}>
+                        {sec.range} • الأهداف: {sec.data?.objectives.length || 0} • الإجراءات: {acts.length} • منفذة: {done} • مخطط/قيد التنفيذ: {pending} • الإنجاز: {pct}%
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveEditSem(sec.sem);
+                            setNewActObjectiveId(sec.data?.objectives[0]?.id || '');
+                            setShowAddActModal(true);
+                          }}
+                          style={{ background: '#FFFFFF', color: sec.color, border: 'none', padding: '0.4rem 0.85rem', borderRadius: '8px', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
+                        >
+                          ➕ إضافة إجراء
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => sec.data && printOfficialOperationalPlan(sec.data, { academicYear: selectedYear, semester: sec.sem })}
+                        style={{ background: 'rgba(255,255,255,0.2)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.4)', padding: '0.4rem 0.85rem', borderRadius: '8px', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer' }}
+                      >
+                        🖨️ طباعة A3
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setActiveEditSem(sec.sem); setViewSection(sec.sem); }}
+                        style={{ background: 'rgba(255,255,255,0.92)', color: sec.color, border: 'none', padding: '0.4rem 0.85rem', borderRadius: '8px', fontWeight: 900, fontSize: '0.78rem', cursor: 'pointer' }}
+                      >
+                        ⚙️ فتح الإدارة التفصيلية
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ padding: '0.85rem 1.1rem', overflowX: 'auto' }}>
+                    {acts.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '1.5rem', color: '#64748B', fontWeight: 700, background: sec.bg, borderRadius: '10px', border: `1px dashed ${sec.border}` }}>
+                        لا توجد إجراءات مضافة في {sec.sem === 's1' ? 'الفصل الدراسي الأول' : 'الفصل الدراسي الثاني'} بعد.
+                      </div>
+                    ) : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                        <thead>
+                          <tr style={{ background: sec.bg, color: sec.color }}>
+                            <th style={{ padding: '0.45rem 0.5rem', border: '1px solid #E2E8F0', width: '42px' }}>#</th>
+                            <th style={{ padding: '0.45rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'right' }}>الإجراء / المبادرة</th>
+                            <th style={{ padding: '0.45rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'right', width: '18%' }}>الفئة المستهدفة</th>
+                            <th style={{ padding: '0.45rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center', width: '14%' }}>الوقت / الموعد</th>
+                            <th style={{ padding: '0.45rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center', width: '13%' }}>المصدر</th>
+                            <th style={{ padding: '0.45rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center', width: '13%' }}>الحالة</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {acts.map((act, idx) => (
+                            <tr key={act.id}>
+                              <td style={{ padding: '0.4rem', border: '1px solid #E2E8F0', textAlign: 'center', fontWeight: 800, color: '#64748B' }}>{idx + 1}</td>
+                              <td style={{ padding: '0.4rem 0.6rem', border: '1px solid #E2E8F0', fontWeight: 700, color: '#0F2044' }}>{act.title}</td>
+                              <td style={{ padding: '0.4rem 0.6rem', border: '1px solid #E2E8F0', color: '#334155', fontSize: '0.75rem' }}>{act.targetAudience}</td>
+                              <td style={{ padding: '0.4rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center', color: '#475569', fontSize: '0.75rem' }}>{act.timeframe}</td>
+                              <td style={{ padding: '0.4rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center', fontSize: '0.72rem', fontWeight: 700, color: '#0369A1' }}>{act.sourceLabel || 'يدوي'}</td>
+                              <td style={{ padding: '0.4rem 0.6rem', border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                                <span style={{
+                                  display: 'inline-block', padding: '0.18rem 0.55rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 800,
+                                  background: act.status === 'تم التنفيذ' ? '#DCFCE7' : act.status === 'لم يتم التنفيذ' ? '#FEF3C7' : '#F1F5F9',
+                                  color: act.status === 'تم التنفيذ' ? '#166534' : act.status === 'لم يتم التنفيذ' ? '#92400E' : '#475569',
+                                }}>
+                                  {act.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* ─── Main Content Container ───────────────────────────────────────── */}
-      <div style={{ maxWidth: '1600px', margin: '0 auto', padding: '1.5rem 1.5rem 0' }}>
+      <div style={{ maxWidth: '1600px', margin: '0 auto', padding: '1.5rem 1.5rem 0', display: viewSection === 'both' ? 'none' : 'block' }}>
         {/* Viewer Mode Banner */}
         {!isAdmin && (
           <div

@@ -4,7 +4,7 @@
 // التقرير الشهري المعتمد لشهر سبتمبر 2026م (العام الأكاديمي 2026-2027)
 // =============================================================================
 import { getCollection, saveCollection, isAuthorizedToSave, COLLECTIONS } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey } from './semesterContext';
+import { isPrimarySemester1, getScopedStorageKey, type SemesterId } from './semesterContext';
 import { enrichEventMeeting } from './pdEventsEnrichment';
 
 export type EventCategory = 'اجتماع' | 'فعالية' | 'زيارة' | 'ورشة' | 'مسابقة' | 'مهمة';
@@ -774,7 +774,8 @@ export const INITIAL_EVENTS_MEETINGS: EventMeetingItem[] = [
 
 // LocalStorage Persistence Key - Updated to v5 to strictly flush any previous mock data
 const LOCAL_STORAGE_KEY = 'qstss_events_meetings_september_2026_v5';
-const getEventsKey = () => getScopedStorageKey(LOCAL_STORAGE_KEY);
+const getEventsKey = (academicYear?: string, semester?: SemesterId) =>
+  getScopedStorageKey(LOCAL_STORAGE_KEY, academicYear, semester);
 
 // Background sync from Firestore to keep local storage updated (S1 primary only at module init)
 if (typeof window !== 'undefined' && isPrimarySemester1()) {
@@ -789,23 +790,24 @@ if (typeof window !== 'undefined' && isPrimarySemester1()) {
   } catch (e) {}
 }
 
-export function loadEventsMeetings(): EventMeetingItem[] {
-  if (typeof window === 'undefined') return isPrimarySemester1() ? INITIAL_EVENTS_MEETINGS : [];
-  const key = getEventsKey();
+export function loadEventsMeetings(academicYear?: string, semester?: SemesterId): EventMeetingItem[] {
+  const isPrim = isPrimarySemester1(academicYear, semester);
+  if (typeof window === 'undefined') return isPrim ? INITIAL_EVENTS_MEETINGS : [];
+  const key = getEventsKey(academicYear, semester);
   try {
     const saved = localStorage.getItem(key);
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        if (parsed.length > 0 || !isPrimarySemester1()) {
-          return isPrimarySemester1() ? parsed.map(enrichEventMeeting) : parsed.map(enrichEventMeeting);
+        if (parsed.length > 0 || !isPrim) {
+          return parsed.map(enrichEventMeeting);
         }
       }
     }
   } catch (err) {
     console.error('Error loading events & meetings from localStorage:', err);
   }
-  if (!isPrimarySemester1()) return [];
+  if (!isPrim) return [];
   // If not found or outdated mock data, save initial official data (S1 2026-2027 only)
   const enrichedInitial = INITIAL_EVENTS_MEETINGS.map(enrichEventMeeting);
   try {

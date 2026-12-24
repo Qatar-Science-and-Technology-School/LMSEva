@@ -3,11 +3,11 @@
 // Operational Plan Data Model, Synchronization Engine & Storage Helpers
 // =============================================================================
 
-import { db, DailyTask, Achievement, ElearningSms } from './data';
+import { db, DailyTask, Achievement, ElearningSms, SEED_WORKSHOPS_2627_S2 } from './data';
 import { loadEventsMeetings, EventMeetingItem } from './eventsMeetingsData';
 import { loadSelfDevelopmentRecords, SelfDevelopmentRecord } from './selfDevelopmentData';
-import { getCollection, saveCollection, COLLECTIONS, isAuthorizedToSave } from './firestoreDb';
-import { isPrimarySemester1, getScopedStorageKey, getActiveSemester } from './semesterContext';
+import { getCollectionForScope, saveCollectionForScope, COLLECTIONS, isAuthorizedToSave } from './firestoreDb';
+import { isPrimarySemester1, getScopedStorageKey, getActiveSemester, type SemesterId } from './semesterContext';
 import { SEMESTER_META } from './schoolCalendar';
 import { injectOfficialLetterhead } from './letterhead';
 
@@ -167,16 +167,26 @@ function deduplicateSessions(records: any[]): { executed: number; planned: numbe
 }
 
 // ─── Extract Real Source Actions Across Modules ─────────────────────────────
-export async function extractLiveSourceActions(academicYear: string = '2026-2027'): Promise<OperationalAction[]> {
+export async function extractLiveSourceActions(
+  academicYear: string = '2026-2027',
+  semester?: SemesterId
+): Promise<OperationalAction[]> {
   const items: OperationalAction[] = [];
   let orderCounter = 1;
-  const isPrimary = isPrimarySemester1(academicYear);
-  const activeSem = getActiveSemester();
+  const activeSem: SemesterId = semester || getActiveSemester();
+  const isPrimary = isPrimarySemester1(academicYear, activeSem);
   const semLabel = SEMESTER_META[activeSem].label;
 
-  // 1. Group Workshops (db.getWorkshops)
+  // 1. Group Workshops (scoped strictly to academicYear + semester)
   try {
-    const rawWorkshops = await db.getWorkshops();
+    let rawWorkshops = await getCollectionForScope<any>(COLLECTIONS.workshops, academicYear, activeSem);
+    if (academicYear === '2026-2027' && activeSem === 's2') {
+      const ids = new Set((rawWorkshops || []).map((w: any) => String(w.id)));
+      const missingS2 = SEED_WORKSHOPS_2627_S2.filter((w: any) => !ids.has(String(w.id)));
+      if (missingS2.length > 0) {
+        rawWorkshops = [...(rawWorkshops || []), ...missingS2];
+      }
+    }
     const relevantWorkshops = (rawWorkshops || []).filter(w => {
       if (!w) return false;
       if (w.academicYear && w.academicYear !== academicYear) return false;
@@ -222,7 +232,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
   // 2. Individual PD Records (Aggregated as NUMBERS ONLY!)
   // Strict rule: "اعرض التطوير الفردي بصورة إجمالية رقمية فقط، دون أسماء المعلمين أو تفاصيل الجلسات أو موضوعاتها."
   try {
-    const rawIndividual = await db.getIndividualPDRecords();
+    const rawIndividual = await getCollectionForScope<any>(COLLECTIONS.individualPDRecords, academicYear, activeSem);
     const relevantIndividual = (rawIndividual || []).filter(r => {
       if (!r) return false;
       if (r.academicYear && r.academicYear !== academicYear) return false;
@@ -274,7 +284,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 3. MEEE Certifications Program (db.getMeeeRecords)
   try {
-    const meeeRecords = await db.getMeeeRecords();
+    const meeeRecords = await getCollectionForScope<any>(COLLECTIONS.meeeRecords, academicYear, activeSem);
     const relevantMeee = (meeeRecords || []).filter(m => m && (!m.academicYear || m.academicYear === academicYear || (isPrimary && m.academicYear === '2025-2026')));
     const certifiedCount = relevantMeee.filter(m => m.status === 'حصل على الشهادة' || m.status === 'معتمد').length;
 
@@ -301,7 +311,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 3b. Self Development Certifications & Courses for Projects Coordinator
   try {
-    const selfDevRecords = loadSelfDevelopmentRecords(academicYear);
+    const selfDevRecords = loadSelfDevelopmentRecords(academicYear, activeSem);
     const relevantSelfDev = (selfDevRecords || []).filter(
       r => r && (!r.academicYear || r.academicYear === academicYear || academicYear === 'all')
     );
@@ -332,7 +342,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 4. Daily Tasks & Operational Platform Actions (db.getDailyTasks)
   try {
-    const rawTasks = await db.getDailyTasks();
+    const rawTasks = await getCollectionForScope<any>(COLLECTIONS.dailyTasks, academicYear, activeSem);
     const relevantTasks = (rawTasks || []).filter(t => {
       if (!t) return false;
       if (t.academicYear && t.academicYear !== academicYear) return false;
@@ -373,7 +383,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 5. Events & Meetings (loadEventsMeetings)
   try {
-    const rawEvents = loadEventsMeetings();
+    const rawEvents = loadEventsMeetings(academicYear, activeSem);
     const relevantEvents = (rawEvents || []).filter(e => {
       if (!e) return false;
       if (e.academicYear && e.academicYear !== academicYear) return false;
@@ -417,7 +427,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 6. National & International Achievements (db.getAchievements)
   try {
-    const rawAchievements = await db.getAchievements();
+    const rawAchievements = await getCollectionForScope<any>(COLLECTIONS.achievements, academicYear, activeSem);
     const relevantAchievements = (rawAchievements || []).filter(a => {
       if (!a) return false;
       if (a.academicYear && a.academicYear !== academicYear) return false;
@@ -447,7 +457,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 7. E-Learning SMS Communications (db.getElearningSms)
   try {
-    const rawSms = await db.getElearningSms();
+    const rawSms = await getCollectionForScope<any>(COLLECTIONS.elearningSms, academicYear, activeSem);
     const relevantSms = (rawSms || []).filter(s => {
       if (!s) return false;
       if (s.academicYear && s.academicYear !== academicYear) return false;
@@ -477,7 +487,7 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 
   // 8. Model Lessons & Classroom Digital Observations (db.getModelLessonEvaluations)
   try {
-    const modelLessonEvals = await db.getModelLessonEvaluations();
+    const modelLessonEvals = await getCollectionForScope<any>(COLLECTIONS.modelLessonEvaluations, academicYear, activeSem);
     const relevantLessons = (modelLessonEvals || []).filter(l => l && (!l.academicYear || l.academicYear === academicYear));
 
     if (isPrimary || relevantLessons.length > 0) {
@@ -549,12 +559,14 @@ export async function extractLiveSourceActions(academicYear: string = '2026-2027
 export async function syncOperationalPlan(
   existingState?: OperationalPlanState | null,
   academicYear: string = '2026-2027',
-  persistChanges: boolean = true
+  persistChanges: boolean = true,
+  semester?: SemesterId
 ): Promise<OperationalPlanState> {
+  const activeSem: SemesterId = semester || getActiveSemester();
   // If no state passed, load from localStorage / Firestore
   let state = existingState;
   if (!state) {
-    state = await loadOperationalPlan(academicYear);
+    state = await loadOperationalPlan(academicYear, activeSem);
   }
 
   // Ensure objectives exist
@@ -583,8 +595,8 @@ export async function syncOperationalPlan(
     existingMap.set(act.id, act);
   }
 
-  // Extract fresh live items from all modules
-  const liveActions = await extractLiveSourceActions(academicYear);
+  // Extract fresh live items from all modules strictly for (academicYear, activeSem)
+  const liveActions = await extractLiveSourceActions(academicYear, activeSem);
   const updatedActions: OperationalAction[] = [];
   const handledSourceIds = new Set<string>();
   let hasNewSyncedItems = false;
@@ -651,8 +663,12 @@ export async function syncOperationalPlan(
     }
   }
 
-  // 2. Preserve purely manual actions and any historical actions (never delete user data)
+  const isPrimary = isPrimarySemester1(academicYear, activeSem);
+  // 2. Preserve purely manual actions and any historical actions (never leak S1 hardcoded IDs into S2)
   for (const act of existingActions) {
+    if (!isPrimary && (String(act.sourceId || '').startsWith('lms_monitoring_sep_') || String(act.sourceId || '').startsWith('lms_intervention_plan_'))) {
+      continue;
+    }
     if (act.isManual || act.sourceModule === 'manual' || !act.sourceId) {
       updatedActions.push(act);
     } else if (!handledSourceIds.has(act.sourceId) && !excludedSet.has(act.sourceId)) {
@@ -675,15 +691,19 @@ export async function syncOperationalPlan(
   };
 
   if ((persistChanges || hasNewSyncedItems) && isAuthorizedToSave()) {
-    await saveOperationalPlan(newState);
+    await saveOperationalPlan(newState, activeSem);
   }
   return newState;
 }
 
 // ─── Persistence Helpers (LocalStorage + Firestore) ─────────────────────────
-export async function loadOperationalPlan(academicYear: string = '2026-2027'): Promise<OperationalPlanState> {
-  const isPrimary = isPrimarySemester1(academicYear);
-  const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, academicYear);
+export async function loadOperationalPlan(
+  academicYear: string = '2026-2027',
+  semester?: SemesterId
+): Promise<OperationalPlanState> {
+  const activeSem: SemesterId = semester || getActiveSemester();
+  const isPrimary = isPrimarySemester1(academicYear, activeSem);
+  const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, academicYear, activeSem);
   let localParsed: OperationalPlanState | null = null;
   if (typeof window !== 'undefined') {
     try {
@@ -702,12 +722,12 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
   }
 
   if (localParsed && (localParsed.actions.length > 0 || !isPrimary)) {
-    return syncOperationalPlan(localParsed, academicYear, false);
+    return syncOperationalPlan(localParsed, academicYear, false, activeSem);
   }
 
-  // Fallback: Attempt Firestore collection
+  // Fallback: Attempt Firestore collection strictly for (academicYear, activeSem)
   try {
-    const firestoreDocs = await getCollection<any>(COLLECTIONS.operationalPlan);
+    const firestoreDocs = await getCollectionForScope<any>(COLLECTIONS.operationalPlan, academicYear, activeSem);
     if (firestoreDocs && firestoreDocs.length > 0) {
       const docState = firestoreDocs.find(d => d.id === 'current_state' || d.academicYear === academicYear) || firestoreDocs[0];
       if (docState && docState.objectives && docState.actions) {
@@ -720,7 +740,7 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
           syncStatus: 'success',
           academicYear: docState.academicYear || academicYear,
         };
-        return syncOperationalPlan(cloudState, academicYear, false);
+        return syncOperationalPlan(cloudState, academicYear, false, activeSem);
       }
     }
   } catch (err) {
@@ -738,34 +758,43 @@ export async function loadOperationalPlan(academicYear: string = '2026-2027'): P
     academicYear,
   };
 
-  return syncOperationalPlan(initialState, academicYear, isPrimary);
+  return syncOperationalPlan(initialState, academicYear, isPrimary, activeSem);
 }
 
-export async function saveOperationalPlan(state: OperationalPlanState): Promise<void> {
+export async function saveOperationalPlan(
+  state: OperationalPlanState,
+  semester?: SemesterId
+): Promise<void> {
   if (!isAuthorizedToSave()) {
     console.warn('[Permission Denied] Operational plan save blocked. Only a.tubaishat1704@education.qa is authorized.');
     return;
   }
+  const activeSem: SemesterId = semester || getActiveSemester();
 
   if (typeof window !== 'undefined') {
     try {
-      const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, state.academicYear);
+      const scopedKey = getScopedStorageKey(STORAGE_KEY_V2, state.academicYear, activeSem);
       localStorage.setItem(scopedKey, JSON.stringify(state));
-      window.dispatchEvent(new CustomEvent('qstss_operational_plan_updated', { detail: { academicYear: state.academicYear, timestamp: Date.now() } }));
+      window.dispatchEvent(new CustomEvent('qstss_operational_plan_updated', { detail: { academicYear: state.academicYear, semester: activeSem, timestamp: Date.now() } }));
     } catch (e) {
       console.error('Error saving operational plan to localStorage:', e);
     }
   }
 
-  // Save to Firestore asynchronously
+  // Save to Firestore asynchronously strictly under (state.academicYear, activeSem)
   try {
-    await saveCollection(COLLECTIONS.operationalPlan, [
-      {
-        id: 'current_state',
-        ...state,
-        updatedAt: new Date().toISOString(),
-      },
-    ]);
+    await saveCollectionForScope(
+      COLLECTIONS.operationalPlan,
+      [
+        {
+          id: 'current_state',
+          ...state,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      state.academicYear,
+      activeSem
+    );
   } catch (err) {
     console.warn('Failed to sync operational plan to Firestore:', err);
   }
@@ -1035,9 +1064,10 @@ export function reorderActions(
 // ─── Dedicated Standalone A3 Landscape Official Print Function ───────────────
 export function printOfficialOperationalPlan(
   state: OperationalPlanState,
-  options?: { academicYear?: string }
+  options?: { academicYear?: string; semester?: SemesterId }
 ): void {
   const academicYear = options?.academicYear || state.academicYear || '2026-2027';
+  const targetSemLabel = SEMESTER_META[options?.semester || getActiveSemester()].label;
 
   // Group actions by objective in order
   const objMap = new Map<string, OperationalAction[]>();
@@ -1472,7 +1502,7 @@ export function printOfficialOperationalPlan(
       <div class="hdr-sub">دولة قطر — وزارة التربية والتعليم والتعليم العالي</div>
       <div class="hdr-banner">
         الخطة الإجرائية للتعليم الإلكتروني والحلول الرقمية
-        <span class="hdr-year">العام الأكاديمي: ${academicYear} — ${SEMESTER_META[getActiveSemester()].label}</span>
+        <span class="hdr-year">العام الأكاديمي: ${academicYear} — ${targetSemLabel}</span>
       </div>
       <div class="hdr-sub" style="margin-top: 3px;">مدرسة قطر للعلوم والتكنولوجيا الثانوية للبنين — قسم المشاريع والحلول الرقمية والتعليم الإلكتروني</div>
       <div class="hdr-code">كود الوثيقة: QSTSS-OP-${academicYear} &nbsp;|&nbsp; تاريخ الإصدار: ${printDate}</div>

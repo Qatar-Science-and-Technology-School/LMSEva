@@ -643,14 +643,16 @@ export default function PDPlanTab({
 
   const persistPDPlanToFirestore = (updatedCustomRows: PlanRow[] | null, updatedDeletedIds: string[]) => {
     const lightRows = stripHeavyRefs(updatedCustomRows);
+    const rowsKey = getScopedStorageKey('qstss_custom_pd_plan_2627');
+    const delKey = getScopedStorageKey('qstss_deleted_plan_row_ids');
     try {
       if (typeof window !== 'undefined') {
         if (lightRows) {
-          localStorage.setItem('qstss_custom_pd_plan_2627', JSON.stringify(lightRows));
+          localStorage.setItem(rowsKey, JSON.stringify(lightRows));
         } else {
-          localStorage.removeItem('qstss_custom_pd_plan_2627');
+          localStorage.removeItem(rowsKey);
         }
-        localStorage.setItem('qstss_deleted_plan_row_ids', JSON.stringify(updatedDeletedIds));
+        localStorage.setItem(delKey, JSON.stringify(updatedDeletedIds));
         window.dispatchEvent(new CustomEvent('qstss_pd_plan_updated', { detail: { timestamp: Date.now() } }));
       }
       setSingleDocument(COLLECTIONS.pdPlan, 'plan_edits', {
@@ -665,14 +667,13 @@ export default function PDPlanTab({
     }
   };
 
-  // ── 1. Individual PD Statistics (Dynamic from individualRecords) ─────────────
+  // ── 1. Individual PD Statistics (Dynamic & strictly semester-scoped) ─────────
   const individualStats = useMemo(() => {
     const targetYear = filterYear && filterYear !== 'all' ? filterYear : '2026-2027';
-    // Filter individual records for 2026-2027 / current term
     const relevantInd = individualRecords.filter(r => 
       r.academicYear === targetYear || (!r.academicYear && targetYear === '2026-2027' && r.trainingDate?.includes('2026'))
     );
-    const recordsToUse = relevantInd.length > 0 ? relevantInd : individualRecords.slice(0, 14);
+    const recordsToUse = relevantInd.length > 0 ? relevantInd : (isPrimarySemester1(targetYear) ? individualRecords.slice(0, 14) : []);
 
     const totalSessions = recordsToUse.length;
     const uniqueTeachers = new Set(recordsToUse.map(r => r.traineeNameAr).filter(Boolean)).size;
@@ -745,10 +746,10 @@ export default function PDPlanTab({
 
     const activeTeachers = teachers.filter(t => t.status !== 'inactive');
     const totalTeachers = targetYear === '2026-2027' ? 65 : (activeTeachers.length > 0 ? activeTeachers.length : 65);
-    const certifiedCount = existingCertified.length > 0 ? existingCertified.length : 36;
+    const certifiedCount = existingCertified.length > 0 ? existingCertified.length : (isPrimarySemester1(targetYear) ? 36 : 0);
     const appliedCount = appliedRecords.length;
     const certifiedRate = totalTeachers > 0 ? Math.round((certifiedCount / totalTeachers) * 100) : 0;
-    const successRate = (certifiedCount + appliedCount) > 0 ? Math.round((certifiedCount / (certifiedCount + appliedCount)) * 100) : 100;
+    const successRate = (certifiedCount + appliedCount) > 0 ? Math.round((certifiedCount / (certifiedCount + appliedCount)) * 100) : 0;
 
     // Group certified by department using resolveTeacherDepartment
     const deptMap: Record<string, number> = {};
@@ -986,8 +987,8 @@ export default function PDPlanTab({
         trainer: finalRow.trainer || 'أحمد طبيشات',
         organizerName: existingW?.organizerName || 'قسم التعلم الإلكتروني',
         organizedBy: existingW?.organizedBy || 'قسم التعلم الإلكتروني',
-        date: existingW?.date || todayStr,
-        month: existingW?.month || finalRow.timeframe || 'سبتمبر',
+        date: existingW?.date || (getActiveSemester() === 's2' ? '' : todayStr),
+        month: existingW?.month || finalRow.timeframe || (getActiveSemester() === 's2' ? 'يناير' : 'سبتمبر'),
         executionLevel: finalRow.executionLevel,
         status: statusVal,
         followUpNotes: finalRow.followUp || '',
