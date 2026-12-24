@@ -9,6 +9,8 @@ import {
 import { OfficialReportHeader } from './PDReports';
 import { isPrimarySemester1, getScopedStorageKey, getActiveSemester } from '@/lib/semesterContext';
 import { SEMESTER_META } from '@/lib/schoolCalendar';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generatePDPlanRowAiFields } from '@/lib/aiSmartFill';
 import EmptySemesterState from '@/components/EmptySemesterState';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { parsePDDateTimestamp, sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
@@ -441,6 +443,26 @@ function PlanRowModal({
               </select>
             </div>
           </div>
+
+          <AiSmartFillBar
+            hint="يملأ الإجراء التنفيذي وآلية المتابعة وقياس الأثر تلقائياً"
+            onGenerate={async (overwrite) => {
+              const res = await generatePDPlanRowAiFields({
+                title: form.title || 'برنامج تطوير مهني',
+                targetAudience: form.targetAudience,
+                rowType: form.rowType,
+              });
+              let filledCount = 0;
+              setForm(prev => {
+                const nextProc = overwrite || !prev.procedure.trim() ? res.data.procedure : prev.procedure;
+                const nextFup = overwrite || !prev.followUp.trim() ? res.data.followUp : prev.followUp;
+                if (nextProc !== prev.procedure) filledCount++;
+                if (nextFup !== prev.followUp) filledCount++;
+                return { ...prev, procedure: nextProc, followUp: nextFup };
+              });
+              return { filledCount, source: res.source };
+            }}
+          />
 
           <div>
             <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>

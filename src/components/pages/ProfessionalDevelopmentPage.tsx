@@ -5,6 +5,11 @@ import { stampLetterheadOnJsPdf, getJsPdfSafeContentBox } from '@/lib/letterhead
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
 import { ClockTimePicker } from '@/components/ClockTimePicker';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import {
+  generateWorkshopAiFields,
+  generateIndividualPDAiFields,
+} from '@/lib/aiSmartFill';
 import { 
   GraduationCap, ClipboardList, Search, Filter, Plus, 
   Download, Printer, Edit2, Trash2, ExternalLink, 
@@ -1709,6 +1714,57 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateFeedback, setTranslateFeedback] = useState<string | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [aiAutoFillEnabled, setAiAutoFillEnabled] = useState(!workshop);
+  const aiDebounceRef = useRef<NodeJS.Timeout | null>(null);
+
+  const runWorkshopAiFill = async (overwrite: boolean) => {
+    const res = await generateWorkshopAiFields({
+      titleAr: fd.titleAr || fd.nameAr || fd.category || 'ورشة تدريبية',
+      titleEn: fd.titleEn || fd.nameEn,
+      category: fd.category,
+      targetAudience: fd.targetAudience,
+      hours: fd.hours,
+      venue: fd.venue || fd.location,
+      deliveryMethod: fd.deliveryMethod,
+    });
+    let filledCount = 0;
+    setFd(prev => {
+      const pick = (cur: string | undefined, gen: string) => {
+        if (overwrite || !(cur || '').trim()) {
+          if (gen && gen.trim() && gen.trim() !== (cur || '').trim()) filledCount++;
+          return gen || cur || '';
+        }
+        return cur || '';
+      };
+      const objectives = pick(prev.objectives, res.data.objectives);
+      return {
+        ...prev,
+        objectives,
+        goal: objectives,
+        description: objectives,
+        keyPoints: pick(prev.keyPoints, res.data.keyPoints),
+        recommendations: pick(prev.recommendations, res.data.recommendations),
+        impact: pick(prev.impact, res.data.impact),
+        followUpMethods: pick(prev.followUpMethods, res.data.followUpMethods),
+        followUpTimeline: pick(prev.followUpTimeline, res.data.followUpTimeline),
+        summaryAr: pick(prev.summaryAr, res.data.summaryAr),
+        summaryEn: pick(prev.summaryEn, res.data.summaryEn),
+      };
+    });
+    return { filledCount, source: res.source };
+  };
+
+  useEffect(() => {
+    if (workshop || !aiAutoFillEnabled) return;
+    if (((fd.titleAr || fd.nameAr || '').trim()).length < 4) return;
+    if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+    aiDebounceRef.current = setTimeout(() => {
+      runWorkshopAiFill(false).catch(() => {});
+    }, 900);
+    return () => {
+      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+    };
+  }, [fd.titleAr, fd.nameAr, fd.category, workshop, aiAutoFillEnabled]);
 
   // Auto-translate Arabic title to English
   const handleTranslate = async (arabicText: string, force = false) => {
@@ -2018,6 +2074,15 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
             </div>
 
             <div style={{ gridColumn: 'span 3' }}>
+              <AiSmartFillBar
+                onGenerate={runWorkshopAiFill}
+                autoFillEnabled={workshop ? undefined : aiAutoFillEnabled}
+                onToggleAutoFill={workshop ? undefined : setAiAutoFillEnabled}
+                hint="يملأ الأهداف والمحاور والتوصيات وقياس الأثر وآلية وفترة المتابعة والملخص تلقائياً"
+              />
+            </div>
+
+            <div style={{ gridColumn: 'span 3' }}>
               <RichBulletTextarea
                 label="الأهداف ومخرجات التعلم"
                 value={fd.objectives || ''}
@@ -2047,6 +2112,37 @@ function WorkshopForm({ workshop, defaultYear = '2026-2027', onSave, onClose }: 
                 colorTheme="amber"
                 rows={3}
                 placeholder="التوصيات والخطوات التطبيقية التالية..."
+              />
+            </div>
+
+            <div style={{ gridColumn: 'span 3' }}>
+              <FormLabel>قياس الأثر ومؤشرات التحقق</FormLabel>
+              <textarea
+                rows={2}
+                value={fd.impact || ''}
+                onChange={e => setFd({ ...fd, impact: e.target.value })}
+                className="form-textarea"
+                placeholder="سيتم صياغة مؤشرات قياس الأثر تلقائياً..."
+              />
+            </div>
+
+            <div style={{ gridColumn: 'span 2' }}>
+              <FormLabel>آلية وطرق المتابعة</FormLabel>
+              <input
+                value={fd.followUpMethods || ''}
+                onChange={e => setFd({ ...fd, followUpMethods: e.target.value })}
+                className="form-input"
+                placeholder="مثال: زيارات صفية، تحليل وثائق، استبانة رضا..."
+              />
+            </div>
+
+            <div>
+              <FormLabel>فترة المتابعة</FormLabel>
+              <input
+                value={fd.followUpTimeline || ''}
+                onChange={e => setFd({ ...fd, followUpTimeline: e.target.value })}
+                className="form-input"
+                placeholder="مثال: خلال أسبوعين من التنفيذ"
               />
             </div>
           </div>
@@ -2127,6 +2223,8 @@ function IndividualPDForm({ record, defaultYear = '2026-2027', teachers = [], de
   }, [record, activeTeachers]);
 
   const [deptFilter, setDeptFilter] = useState<string>('all');
+  const [indAiAutoFill, setIndAiAutoFill] = useState(!record);
+  const indAiTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [fd, setFd] = useState<Partial<IndividualPDRecord>>(() => {
     if (record) {
@@ -2168,6 +2266,34 @@ function IndividualPDForm({ record, defaultYear = '2026-2027', teachers = [], de
       updatedAt: new Date().toISOString()
     };
   });
+
+  useEffect(() => {
+    if (record || !indAiAutoFill) return;
+    if (((fd.skillProvided || '').trim()).length < 4) return;
+    if (indAiTimerRef.current) clearTimeout(indAiTimerRef.current);
+    indAiTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await generateIndividualPDAiFields({
+          skillProvided: fd.skillProvided || '',
+          trainingType: fd.trainingType,
+          department: fd.department,
+          durationMinutes: fd.durationMinutes,
+        });
+        setFd(prev => ({
+          ...prev,
+          objectives: (prev.objectives || '').trim() ? prev.objectives : res.data.objectives,
+          keyPoints: (prev.keyPoints || '').trim() ? prev.keyPoints : res.data.keyPoints,
+          outcomes: (prev.outcomes || '').trim() ? prev.outcomes : res.data.outcomes,
+          recommendations: (prev.recommendations || '').trim() ? prev.recommendations : res.data.recommendations,
+          impact: (prev.impact || '').trim() ? prev.impact : res.data.impact,
+          notes: (prev.notes || '').trim() ? prev.notes : res.data.notes,
+        }));
+      } catch {}
+    }, 900);
+    return () => {
+      if (indAiTimerRef.current) clearTimeout(indAiTimerRef.current);
+    };
+  }, [fd.skillProvided, fd.trainingType, record, indAiAutoFill]);
 
   useEffect(() => {
     if (record) {
@@ -2403,6 +2529,71 @@ function IndividualPDForm({ record, defaultYear = '2026-2027', teachers = [], de
                 <option value="بانتظار التوقيع">بانتظار التوقيع</option>
                 <option value="غير متوفر">غير متوفر</option>
               </select>
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
+              <AiSmartFillBar
+                autoFillEnabled={record ? undefined : indAiAutoFill}
+                onToggleAutoFill={record ? undefined : setIndAiAutoFill}
+                hint="يملأ الأهداف، التوصيات، قياس الأثر، والملاحظات تلقائياً لجلسة التدريب الفردي"
+                onGenerate={async (overwrite) => {
+                  const res = await generateIndividualPDAiFields({
+                    skillProvided: fd.skillProvided || 'تفعيل الأدوات الرقمية',
+                    trainingType: fd.trainingType,
+                    department: fd.department,
+                    durationMinutes: fd.durationMinutes,
+                  });
+                  let filledCount = 0;
+                  setFd(prev => {
+                    const pick = (cur: string | undefined, gen: string) => {
+                      if (overwrite || !(cur || '').trim()) {
+                        if (gen && gen.trim() && gen.trim() !== (cur || '').trim()) filledCount++;
+                        return gen || cur || '';
+                      }
+                      return cur || '';
+                    };
+                    return {
+                      ...prev,
+                      objectives: pick(prev.objectives, res.data.objectives),
+                      keyPoints: pick(prev.keyPoints, res.data.keyPoints),
+                      outcomes: pick(prev.outcomes, res.data.outcomes),
+                      recommendations: pick(prev.recommendations, res.data.recommendations),
+                      impact: pick(prev.impact, res.data.impact),
+                      notes: pick(prev.notes, res.data.notes),
+                    };
+                  });
+                  return { filledCount, source: res.source };
+                }}
+              />
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
+              <RichBulletTextarea
+                label="الأهداف"
+                value={fd.objectives || ''}
+                onChange={val => setFd({ ...fd, objectives: val })}
+                colorTheme="teal"
+                rows={2}
+                placeholder="أهداف الجلسة الفردية..."
+              />
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
+              <RichBulletTextarea
+                label="التوصيات"
+                value={fd.recommendations || ''}
+                onChange={val => setFd({ ...fd, recommendations: val })}
+                colorTheme="amber"
+                rows={2}
+                placeholder="توصيات ما بعد الجلسة..."
+              />
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
+              <FormLabel>قياس الأثر ومؤشرات التحقق</FormLabel>
+              <textarea
+                rows={2}
+                value={fd.impact || ''}
+                onChange={e => setFd({ ...fd, impact: e.target.value })}
+                className="form-textarea"
+                placeholder="مؤشرات قياس أثر الجلسة الفردية..."
+              />
             </div>
             <div style={{ gridColumn: 'span 2' }}>
               <RichBulletTextarea

@@ -5,6 +5,8 @@ import type { User, Teacher, Department, ModelLessonEvaluation, ModelLessonSched
 import { invalidateCache } from '@/lib/firestoreDb';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { RichBulletTextarea, FormattedReportPoints } from '@/components/RichBulletTextarea';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generateModelLessonAiFields } from '@/lib/aiSmartFill';
 import { syncOperationalPlan } from '@/lib/operationalPlanData';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
@@ -3454,6 +3456,33 @@ ${SCHOOL_NAME}`
                 </div>
 
                 {/* Strengths */}
+                {isAdmin && (
+                  <AiSmartFillBar
+                    hint="توليد نقاط القوة وجوانب التحسين والتوصيات تلقائياً وفق تقييم الحصة والأدوات الرقمية"
+                    onGenerate={async (overwrite) => {
+                      const res = await generateModelLessonAiFields({
+                        classGrade,
+                        toolsUsed: selectedTools.join('، '),
+                        overallScore,
+                      });
+                      let filledCount = 0;
+                      if (overwrite || !strengths.trim()) {
+                        if (res.data.strengths && res.data.strengths !== strengths) filledCount++;
+                        setStrengths(res.data.strengths);
+                      }
+                      if (overwrite || !improvements.trim()) {
+                        if (res.data.improvements && res.data.improvements !== improvements) filledCount++;
+                        setImprovements(res.data.improvements);
+                      }
+                      if (overwrite || !recommendations.trim()) {
+                        if (res.data.recommendations && res.data.recommendations !== recommendations) filledCount++;
+                        setRecommendations(res.data.recommendations);
+                      }
+                      markDirty();
+                      return { filledCount, source: res.source };
+                    }}
+                  />
+                )}
                 <div
                   style={{
                     background: '#F8FAFC',

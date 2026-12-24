@@ -5,6 +5,8 @@ import { isPrimarySemester1, getActiveSemester } from '@/lib/semesterContext';
 import EmptySemesterState from '@/components/EmptySemesterState';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generateEvaluationAiFields } from '@/lib/aiSmartFill';
 import {
   db,
   MONTHS,
@@ -1973,6 +1975,43 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
                 <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F2044', marginBottom: '1rem' }}>
                   📝 التغذية الراجعة والتوصيات الإجرائية
                 </h3>
+                {canManageEvaluations && (
+                  <AiSmartFillBar
+                    hint="توليد نقاط القوة وفرص التحسين والتوصيات وخطة المتابعة تلقائياً وفق نتائج التقييم"
+                    onGenerate={async (overwrite) => {
+                      const scaleItems = criteria
+                        .map((c, idx) => ({ score: Number(c.score) || 0, meta: QES_LMS_CRITERIA[idx] }))
+                        .filter(x => x.meta && x.meta.type === 'scale' && x.meta.max > 0);
+                      const maxSum = scaleItems.reduce((s, x) => s + x.meta.max, 0) || 1;
+                      const scoreSum = scaleItems.reduce((s, x) => s + x.score, 0);
+                      const res = await generateEvaluationAiFields({
+                        month,
+                        totalScore: Math.round((scoreSum / maxSum) * 100),
+                        weakCriteria: scaleItems
+                          .filter(x => x.score < x.meta.max * 0.75)
+                          .map(x => x.meta.name),
+                      });
+                      let filledCount = 0;
+                      if (overwrite || !strengths.trim()) {
+                        if (res.data.strengths !== strengths) filledCount++;
+                        setStrengths(res.data.strengths);
+                      }
+                      if (overwrite || !improve.trim()) {
+                        if (res.data.improvementAreas !== improve) filledCount++;
+                        setImprove(res.data.improvementAreas);
+                      }
+                      if (overwrite || !recommend.trim()) {
+                        if (res.data.recommendations !== recommend) filledCount++;
+                        setRecommend(res.data.recommendations);
+                      }
+                      if (overwrite || !actionPlan.trim()) {
+                        if (res.data.actionPlan !== actionPlan) filledCount++;
+                        setActionPlan(res.data.actionPlan);
+                      }
+                      return { filledCount, source: res.source };
+                    }}
+                  />
+                )}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                   <div>
                     <RichBulletTextarea

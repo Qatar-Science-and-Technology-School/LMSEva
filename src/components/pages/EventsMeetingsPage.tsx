@@ -5,6 +5,8 @@ import { User, isSuperAdmin } from '@/lib/data';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
 import { ClockTimePicker } from '@/components/ClockTimePicker';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generateEventMeetingAiFields } from '@/lib/aiSmartFill';
 import { enrichEventMeeting } from '@/lib/pdEventsEnrichment';
 import {
   EventMeetingItem,
@@ -115,6 +117,9 @@ export default function EventsMeetingsPage({
     objectivesText: string;
     agendaText: string;
     outcomesText: string;
+    recommendationsText: string;
+    impact: string;
+    followUpPlan: string;
     status: EventStatus;
     notes: string;
   }>({
@@ -131,9 +136,61 @@ export default function EventsMeetingsPage({
     objectivesText: '',
     agendaText: '',
     outcomesText: '',
+    recommendationsText: '',
+    impact: '',
+    followUpPlan: '',
     status: 'قادمة',
     notes: '',
   });
+  const [aiAutoFillEnabled, setAiAutoFillEnabled] = useState(true);
+  const aiDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  async function runEventAiFill(overwrite: boolean, overrideTitle?: string) {
+    const titleToUse = (overrideTitle ?? formData.title).trim();
+    const res = await generateEventMeetingAiFields({
+      title: titleToUse || formData.category,
+      category: formData.category,
+      type: formData.type,
+      nature: formData.nature,
+      targetAudience: formData.targetAudience,
+      participantsCount: Number(formData.participantsCount) || 0,
+      location: formData.location,
+      organizer: formData.organizer,
+    });
+    let filledCount = 0;
+    setFormData(prev => {
+      const pick = (cur: string, gen: string) => {
+        if (overwrite || !cur.trim()) {
+          if (gen && gen.trim() && gen.trim() !== cur.trim()) filledCount++;
+          return gen || cur;
+        }
+        return cur;
+      };
+      return {
+        ...prev,
+        objectivesText: pick(prev.objectivesText, res.data.objectivesText),
+        agendaText: pick(prev.agendaText, res.data.agendaText),
+        outcomesText: pick(prev.outcomesText, res.data.outcomesText),
+        recommendationsText: pick(prev.recommendationsText, res.data.recommendationsText),
+        impact: pick(prev.impact, res.data.impact),
+        followUpPlan: pick(prev.followUpPlan, res.data.followUpPlan),
+        notes: pick(prev.notes, res.data.notes),
+      };
+    });
+    return { filledCount, source: res.source };
+  }
+
+  useEffect(() => {
+    if (!showAddEditModal || editingItem || !aiAutoFillEnabled) return;
+    if (formData.title.trim().length < 4) return;
+    if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+    aiDebounceRef.current = setTimeout(() => {
+      runEventAiFill(false).catch(() => {});
+    }, 900);
+    return () => {
+      if (aiDebounceRef.current) clearTimeout(aiDebounceRef.current);
+    };
+  }, [formData.title, formData.category, showAddEditModal, editingItem, aiAutoFillEnabled]);
 
   // Load Initial Data & listen for cloud sync updates
   useEffect(() => {
@@ -481,6 +538,9 @@ export default function EventsMeetingsPage({
         objectivesText: '- مراجعة مؤشرات تفاعل الطلاب مع نظام قطر للتعليم وتصفير المعلقات\n- التنسيق لتقديم الدعم والتدخل الأكاديمي للطلاب الضعاف\n- مناقشة التحديات والحلول الرقمية المتاحة',
         agendaText: '- كلمة افتتاحية واستعراض نسب الإنجاز\n- مناقشة آليات الدعم الفردي للطلاب\n- التوصيات والقرارات الختامية',
         outcomesText: '- اعتماد جدول حصص التقوية الافتراضية عبر منصة Teams\n- تحديث سجل المتابعة الإلكتروني للواجبات',
+        recommendationsText: '',
+        impact: '',
+        followUpPlan: '',
         status: 'قادمة',
         notes: 'اجتماع افتراضي مسائي بتقنية الاتصال المرئي عن بعد عبر Microsoft Teams.',
       });
@@ -499,6 +559,9 @@ export default function EventsMeetingsPage({
         objectivesText: '- صقل مهارات الطلاب في التفكير الحاسوبي واستخدام الذكاء الاصطناعي\n- التدريب على بيئات الحوسبة السحابية والتصميم الهندسي الرقمي\n- تعزيز التعلم الذاتي التفاعلي خارج أوقات الدوام الرسمي',
         agendaText: '- مقدمة نظرية تفاعلية حول النماذج الذكية\n- تطبيق عملي وتشاركي مباشر مع الطلاب عبر المنصة\n- فقرة الأسئلة والتقييم الختامي',
         outcomesText: '- إنجاز 35 مشروعاً مصغراً وتوزيع شهادات المشاركة الرقمية',
+        recommendationsText: '',
+        impact: '',
+        followUpPlan: '',
         status: 'قادمة',
         notes: 'فعالية تدريبية افتراضية عن بعد مفتوحة لكافة المنتسبين عبر الرابط المعتمد.',
       });
@@ -517,6 +580,9 @@ export default function EventsMeetingsPage({
         objectivesText: '',
         agendaText: '',
         outcomesText: '',
+        recommendationsText: '',
+        impact: '',
+        followUpPlan: '',
         status: 'قادمة',
         notes: '',
       });
@@ -542,6 +608,9 @@ export default function EventsMeetingsPage({
       objectivesText: (item.objectives || []).join('\n'),
       agendaText: (item.agenda || []).join('\n'),
       outcomesText: (item.outcomes || []).join('\n'),
+      recommendationsText: (item.recommendations || []).join('\n'),
+      impact: item.impact || '',
+      followUpPlan: item.followUpPlan || '',
       status: item.status,
       notes: item.notes || '',
     });
@@ -569,7 +638,12 @@ export default function EventsMeetingsPage({
 
     const outcomes = formData.outcomesText
       .split('\n')
-      .map(s => s.trim())
+      .map(s => s.replace(/^[•\-*\s]+/, '').trim())
+      .filter(Boolean);
+
+    const recommendations = formData.recommendationsText
+      .split('\n')
+      .map(s => s.replace(/^[•\-*\s]+/, '').trim())
       .filter(Boolean);
 
     let updatedList: EventMeetingItem[];
@@ -593,6 +667,9 @@ export default function EventsMeetingsPage({
             objectives,
             agenda,
             outcomes,
+            recommendations,
+            impact: formData.impact,
+            followUpPlan: formData.followUpPlan,
             status: formData.status,
             notes: formData.notes,
             updatedAt: new Date().toISOString(),
@@ -617,6 +694,9 @@ export default function EventsMeetingsPage({
         objectives,
         agenda,
         outcomes,
+        recommendations,
+        impact: formData.impact,
+        followUpPlan: formData.followUpPlan,
         status: formData.status,
         notes: formData.notes,
         academicYear: selectedYear,
@@ -2684,6 +2764,27 @@ export default function EventsMeetingsPage({
                 </div>
               </div>
 
+              {/* AI Auto-Fill Toolbar + Objectives */}
+              <AiSmartFillBar
+                onGenerate={(overwrite) => runEventAiFill(overwrite)}
+                autoFillEnabled={editingItem ? undefined : aiAutoFillEnabled}
+                onToggleAutoFill={editingItem ? undefined : setAiAutoFillEnabled}
+                hint="يملأ الأهداف، جدول الأعمال، المخرجات، التوصيات، قياس الأثر، وخطة المتابعة تلقائياً"
+              />
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
+                  🎯 الأهداف: (كل هدف في سطر — قابلة للتعديل)
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="• سيتم اقتراح الأهداف تلقائياً بمجرد كتابة العنوان..."
+                  value={formData.objectivesText}
+                  onChange={e => setFormData({ ...formData, objectivesText: e.target.value })}
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1.5px solid #CBD5E1', fontSize: '0.82rem', lineHeight: 1.45, outline: 'none' }}
+                />
+              </div>
+
               {/* Agenda / Topics */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
@@ -2706,26 +2807,58 @@ export default function EventsMeetingsPage({
                 />
               </div>
 
-              {/* Outcomes / Recommendations */}
+              {/* Outcomes / Recommendations / Impact */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
-                  💡 المخرجات والقرارات والتوصيات المعتمدة: (كل توصية في سطر)
+                  💡 المخرجات والقرارات: (كل مخرج في سطر)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="• اعتماد خطة العمل..."
+                  value={formData.outcomesText}
+                  onChange={e => setFormData({ ...formData, outcomesText: e.target.value })}
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1.5px solid #CBD5E1', fontSize: '0.82rem', lineHeight: 1.4, outline: 'none' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0F2044', marginBottom: '0.35rem' }}>
+                  📌 التوصيات المعتمدة: (كل توصية في سطر)
                 </label>
                 <textarea
                   rows={3}
-                  placeholder={`1. تحقيق المركز الأول في مسار الروبوت\n2. إرسال خطابات شكر للطلبة المتميزين\n3. تعميم التجربة على بقية الشعب`}
-                  value={formData.outcomesText}
-                  onChange={e => setFormData({ ...formData, outcomesText: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem',
-                    borderRadius: '8px',
-                    border: '1.5px solid #CBD5E1',
-                    fontSize: '0.82rem',
-                    lineHeight: 1.4,
-                    outline: 'none',
-                  }}
+                  placeholder="• سيتم اقتراح التوصيات تلقائياً..."
+                  value={formData.recommendationsText}
+                  onChange={e => setFormData({ ...formData, recommendationsText: e.target.value })}
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1.5px solid #CBD5E1', fontSize: '0.82rem', lineHeight: 1.4, outline: 'none' }}
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#8A1538', marginBottom: '0.35rem' }}>
+                    📊 قياس الأثر ومؤشرات التحقق:
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="سيتم صياغة مؤشرات قياس الأثر تلقائياً..."
+                    value={formData.impact}
+                    onChange={e => setFormData({ ...formData, impact: e.target.value })}
+                    style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1.5px solid #FECACA', fontSize: '0.82rem', lineHeight: 1.4, outline: 'none' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#0369A1', marginBottom: '0.35rem' }}>
+                    🔄 خطة المتابعة والإطار الزمني:
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="سيتم صياغة خطة المتابعة تلقائياً..."
+                    value={formData.followUpPlan}
+                    onChange={e => setFormData({ ...formData, followUpPlan: e.target.value })}
+                    style={{ width: '100%', padding: '0.55rem', borderRadius: '8px', border: '1.5px solid #BAE6FD', fontSize: '0.82rem', lineHeight: 1.4, outline: 'none' }}
+                  />
+                </div>
               </div>
 
               {/* Status & Notes */}

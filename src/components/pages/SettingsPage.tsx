@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { db, MONTHS, ACADEMIC_YEARS, EVALUATION_CRITERIA, SCHOOL_NAME, DESIGNER_CREDIT, generateId, getDeptName } from '@/lib/data';
 import type { User, Department } from '@/lib/data';
+import { getStoredGeminiApiKey, setStoredGeminiApiKey, testGeminiApiKey } from '@/lib/aiSmartFill';
 
 interface Props { currentUser: User; }
 
@@ -19,6 +20,9 @@ export default function SettingsPage({ currentUser }: Props) {
     name: '', nameEn: '', email: '', username: '', password: '', role: 'coordinator', status: 'active', employeeId: '', departmentIds: []
   };
   const [userForm, setUserForm] = useState<Partial<User>>(defaultUserForm);
+  const [geminiKey, setGeminiKey] = useState<string>(() => getStoredGeminiApiKey());
+  const [geminiStatus, setGeminiStatus] = useState<string>('');
+  const [testingGemini, setTestingGemini] = useState(false);
 
   useEffect(() => {
     Promise.all([db.getUsers(), db.getDepartments()])
@@ -165,6 +169,55 @@ export default function SettingsPage({ currentUser }: Props) {
                 <span key={y} style={{ background:'#DBEAFE', color:'#1E40AF', padding:'0.3rem 0.75rem', borderRadius:'999px', fontSize:'0.8rem', fontWeight:700 }}>{y}</span>
               ))}
             </div>
+          </div>
+
+          <div style={{ ...cardStyle, border: '1.5px solid #C7D2FE', background: 'linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 100%)' }}>
+            <h3 style={{ fontSize:'0.95rem', fontWeight:800, color:'#0F2044', marginBottom:'0.4rem' }}>
+              ✨ إعدادات محرك الذكاء الاصطناعي (Gemini AI — اختياري)
+            </h3>
+            <p style={{ fontSize:'0.78rem', color:'#475569', margin:'0 0 0.85rem', lineHeight:1.5 }}>
+              يعمل الموقع تلقائياً بـ <strong>المحرك الذكي المدمج الفوري</strong> لتعبئة الأهداف والمحاور والتوصيات وقياس الأثر في جميع النماذج دون أي مفتاح. وعند إضافة مفتاح <strong>Gemini API</strong> أدناه (يُحفظ محلياً في متصفحك فقط ولا يُرفع إلى GitHub)، تتم الترقية تلقائياً إلى نموذج <code>gemini-2.5-flash</code> لتوليد نصوص مخصصة أكثر ثراءً.
+            </p>
+            <div style={{ display:'flex', gap:'0.5rem', flexWrap:'wrap', alignItems:'center' }}>
+              <input
+                type="password"
+                className="form-input"
+                value={geminiKey}
+                onChange={e => setGeminiKey(e.target.value)}
+                placeholder="AIza... (اختياري — يُحفظ محلياً فقط)"
+                dir="ltr"
+                style={{ flex: 1, minWidth: '260px' }}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setStoredGeminiApiKey(geminiKey);
+                  setGeminiStatus(geminiKey.trim() ? '✓ تم حفظ المفتاح محلياً وتفعيل Gemini AI.' : 'تم إزالة المفتاح — يعمل المحرك الذكي المدمج.');
+                }}
+              >
+                حفظ المفتاح
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={testingGemini || !geminiKey.trim()}
+                onClick={async () => {
+                  setTestingGemini(true);
+                  setGeminiStatus('جاري اختبار الاتصال...');
+                  const res = await testGeminiApiKey(geminiKey);
+                  setGeminiStatus(res.ok ? `✓ ${res.message}` : `⚠️ ${res.message}`);
+                  setTestingGemini(false);
+                }}
+              >
+                {testingGemini ? 'جاري الفحص...' : 'اختبار الاتصال'}
+              </button>
+            </div>
+            {geminiStatus && (
+              <div style={{ marginTop:'0.6rem', fontSize:'0.78rem', fontWeight:800, color: geminiStatus.startsWith('✓') ? '#047857' : '#B45309' }}>
+                {geminiStatus}
+              </div>
+            )}
           </div>
         </>
       )}

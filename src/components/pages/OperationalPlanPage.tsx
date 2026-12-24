@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { User, SCHOOL_NAME, isSuperAdmin } from '@/lib/data';
 import { getActiveSemester } from '@/lib/semesterContext';
 import { SEMESTER_META } from '@/lib/schoolCalendar';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generateOperationalActionAiFields } from '@/lib/aiSmartFill';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import {
   OperationalObjective,
@@ -1573,6 +1575,26 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
               </div>
 
               {/* Notes */}
+              <AiSmartFillBar
+                hint="يملأ الفئة المستهدفة وملاحظات الإجراء ومؤشرات التحقق والأثر تلقائياً"
+                onGenerate={async (overwrite) => {
+                  const objTitle = state?.objectives.find(o => o.id === newActObjectiveId)?.title;
+                  const res = await generateOperationalActionAiFields({
+                    title: newActTitle || 'إجراء تنفيذي جديد',
+                    objectiveTitle: objTitle,
+                  });
+                  let filledCount = 0;
+                  if (overwrite || !newActAudience.trim()) {
+                    if (res.data.targetAudience && res.data.targetAudience !== newActAudience) filledCount++;
+                    setNewActAudience(res.data.targetAudience);
+                  }
+                  if (overwrite || !newActNotes.trim()) {
+                    if (res.data.notes && res.data.notes !== newActNotes) filledCount++;
+                    setNewActNotes(res.data.notes);
+                  }
+                  return { filledCount, source: res.source };
+                }}
+              />
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.35rem' }}>
                   الملاحظات وأدلة الإنجاز (اختياري)
@@ -1712,6 +1734,23 @@ export default function OperationalPlanPage({ currentUser, selectedYear, onNavig
               </div>
 
               {/* Notes */}
+              <AiSmartFillBar
+                hint="يملأ الفئة المستهدفة وملاحظات الإجراء ومؤشرات التحقق والأثر تلقائياً"
+                onGenerate={async (overwrite) => {
+                  const objTitle = state?.objectives.find(o => o.id === editingAction.objectiveId)?.title;
+                  const res = await generateOperationalActionAiFields({
+                    title: editingAction.title || 'إجراء تنفيذي',
+                    objectiveTitle: objTitle,
+                  });
+                  let filledCount = 0;
+                  const nextAud = overwrite || !editingAction.targetAudience.trim() ? res.data.targetAudience : editingAction.targetAudience;
+                  const nextNotes = overwrite || !(editingAction.notes || '').trim() ? res.data.notes : editingAction.notes;
+                  if (nextAud !== editingAction.targetAudience) filledCount++;
+                  if (nextNotes !== editingAction.notes) filledCount++;
+                  setEditingAction({ ...editingAction, targetAudience: nextAud, notes: nextNotes });
+                  return { filledCount, source: res.source };
+                }}
+              />
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '0.35rem' }}>
                   ملاحظات

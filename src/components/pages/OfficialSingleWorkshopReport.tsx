@@ -18,6 +18,8 @@ import type { Workshop, PDAttendee } from '@/lib/pdData';
 import { enrichWorkshop } from '@/lib/pdEventsEnrichment';
 import { RichBulletTextarea } from '@/components/RichBulletTextarea';
 import { ClockTimePicker } from '@/components/ClockTimePicker';
+import { AiSmartFillBar } from '@/components/AiSmartFillBar';
+import { generateWorkshopAiFields } from '@/lib/aiSmartFill';
 import {
   SCHOOL_OFFICIAL_NAME_AR,
   AVP_OFFICIAL_NAME_AR,
@@ -1406,6 +1408,38 @@ export function OfficialSingleWorkshopReport({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <AiSmartFillBar
+                hint="توليد أو تحديث الأهداف والمحاور والتوصيات وفترة المتابعة تلقائياً"
+                onGenerate={async (overwrite) => {
+                  const res = await generateWorkshopAiFields({
+                    titleAr,
+                    titleEn,
+                    category: effectiveWorkshop.category,
+                    targetAudience,
+                    hours: effectiveWorkshop.hours,
+                    venue: contentForm.venue,
+                    deliveryMethod: effectiveWorkshop.deliveryMethod,
+                  });
+                  let filledCount = 0;
+                  setContentForm((prev) => {
+                    const pick = (cur: string, gen: string) => {
+                      if (overwrite || !cur.trim()) {
+                        if (gen && gen.trim() && gen.trim() !== cur.trim()) filledCount++;
+                        return gen || cur;
+                      }
+                      return cur;
+                    };
+                    return {
+                      ...prev,
+                      objectives: pick(prev.objectives, res.data.objectives),
+                      keyPoints: pick(prev.keyPoints, res.data.keyPoints),
+                      recommendations: pick(prev.recommendations, res.data.recommendations),
+                      followUpTimeline: pick(prev.followUpTimeline, res.data.followUpTimeline),
+                    };
+                  });
+                  return { filledCount, source: res.source };
+                }}
+              />
               <RichBulletTextarea
                 label="أهداف الورشة / Objectives of the Workshop"
                 value={contentForm.objectives}
