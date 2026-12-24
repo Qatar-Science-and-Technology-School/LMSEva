@@ -1020,6 +1020,11 @@ export function saveSelfDevelopmentRecords(
 }
 
 export function resetSelfDevelopmentRecords(academicYear: string = '2026-2027'): SelfDevelopmentRecord[] {
+  if (!isPrimarySemester1(academicYear)) {
+    if (!isAuthorizedToSave()) return [];
+    saveSelfDevelopmentRecords([], academicYear);
+    return [];
+  }
   if (!isAuthorizedToSave()) return INITIAL_SELF_DEVELOPMENT_RECORDS;
   saveSelfDevelopmentRecords(INITIAL_SELF_DEVELOPMENT_RECORDS, academicYear);
   return INITIAL_SELF_DEVELOPMENT_RECORDS;

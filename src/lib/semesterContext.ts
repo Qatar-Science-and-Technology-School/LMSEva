@@ -16,15 +16,29 @@ export type { SemesterId };
 export const PRIMARY_DATA_YEAR = '2026-2027';
 export const PRIMARY_DATA_SEMESTER: SemesterId = 's1';
 
+// Default active scope for the entire site (now in Semester 2 of 2026-2027)
+export const DEFAULT_ACTIVE_YEAR = '2026-2027';
+export const DEFAULT_ACTIVE_SEMESTER: SemesterId = 's2';
+
 const YEAR_KEY = 'qstss_active_academic_year';
 const SEM_KEY = 'qstss_active_semester';
+const DEFAULT_SCOPE_VERSION_KEY = 'qstss_default_scope_version';
+const DEFAULT_SCOPE_VERSION = '2026_2027_s2_v1';
 
-let activeYearMem: string = PRIMARY_DATA_YEAR;
-let activeSemMem: SemesterId = PRIMARY_DATA_SEMESTER;
+let activeYearMem: string = DEFAULT_ACTIVE_YEAR;
+let activeSemMem: SemesterId = DEFAULT_ACTIVE_SEMESTER;
 
-function readInitialFromStorage() {
+function ensureLatestDefaultScope() {
   if (typeof window === 'undefined') return;
   try {
+    if (localStorage.getItem(DEFAULT_SCOPE_VERSION_KEY) !== DEFAULT_SCOPE_VERSION) {
+      activeYearMem = DEFAULT_ACTIVE_YEAR;
+      activeSemMem = DEFAULT_ACTIVE_SEMESTER;
+      localStorage.setItem(YEAR_KEY, DEFAULT_ACTIVE_YEAR);
+      localStorage.setItem(SEM_KEY, DEFAULT_ACTIVE_SEMESTER);
+      localStorage.setItem(DEFAULT_SCOPE_VERSION_KEY, DEFAULT_SCOPE_VERSION);
+      return;
+    }
     const savedY = localStorage.getItem(YEAR_KEY);
     if (savedY && /^\d{4}-\d{4}$/.test(savedY)) activeYearMem = savedY;
     const savedS = localStorage.getItem(SEM_KEY);
@@ -34,29 +48,15 @@ function readInitialFromStorage() {
   }
 }
 
-readInitialFromStorage();
+ensureLatestDefaultScope();
 
 export function getActiveAcademicYear(): string {
-  if (typeof window !== 'undefined') {
-    try {
-      const savedY = localStorage.getItem(YEAR_KEY);
-      if (savedY && /^\d{4}-\d{4}$/.test(savedY)) activeYearMem = savedY;
-    } catch {
-      // ignore
-    }
-  }
+  ensureLatestDefaultScope();
   return activeYearMem;
 }
 
 export function getActiveSemester(): SemesterId {
-  if (typeof window !== 'undefined') {
-    try {
-      const savedS = localStorage.getItem(SEM_KEY);
-      if (savedS === 's1' || savedS === 's2') activeSemMem = savedS;
-    } catch {
-      // ignore
-    }
-  }
+  ensureLatestDefaultScope();
   return activeSemMem;
 }
 
@@ -65,6 +65,7 @@ export function setActiveAcademicScope(year: string, semester: SemesterId): void
   activeSemMem = semester;
   if (typeof window !== 'undefined') {
     try {
+      localStorage.setItem(DEFAULT_SCOPE_VERSION_KEY, DEFAULT_SCOPE_VERSION);
       localStorage.setItem(YEAR_KEY, year);
       localStorage.setItem(SEM_KEY, semester);
     } catch {

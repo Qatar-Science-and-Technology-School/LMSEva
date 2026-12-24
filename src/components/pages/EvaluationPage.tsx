@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLiveDataSync } from '@/lib/useLiveDataSync';
 import { stampLetterheadOnJsPdf } from '@/lib/letterhead';
-import { isPrimarySemester1 } from '@/lib/semesterContext';
+import { isPrimarySemester1, getActiveSemester } from '@/lib/semesterContext';
 import EmptySemesterState from '@/components/EmptySemesterState';
 import { guardSchoolWorkdayOrAlert } from '@/lib/schoolCalendar';
 import { SchoolDateInput } from '@/components/SchoolDateInput';
@@ -431,8 +431,8 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
 
   // Form State
   const [teacherId, setTeacherId] = useState('');
-  const [month, setMonth] = useState(() => getRealCurrentMonthName());
-  const [term, setTerm] = useState(TERMS[0]);
+  const [month, setMonth] = useState(() => (getActiveSemester() === 's2' ? 'يناير' : getRealCurrentMonthName()));
+  const [term, setTerm] = useState(() => (getActiveSemester() === 's2' ? TERMS[1] : TERMS[0]));
   const [year, setYear] = useState(propYear || currentYear);
   const [evalDate, setEvalDate] = useState(new Date().toISOString().split('T')[0]);
   const [criteria, setCriteria] = useState<EvaluationCriterion[]>(EMPTY_CRITERIA());
@@ -458,8 +458,8 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   // Report State
   const [reportTeacherId, setReportTeacherId] = useState('');
   const [reportDeptId, setReportDeptId] = useState('');
-  const [reportMonth, setReportMonth] = useState(MONTHS[0]);
-  const [reportTerm, setReportTerm] = useState(TERMS[0]);
+  const [reportMonth, setReportMonth] = useState(() => (getActiveSemester() === 's2' ? 'يناير' : MONTHS[0]));
+  const [reportTerm, setReportTerm] = useState(() => (getActiveSemester() === 's2' ? TERMS[1] : TERMS[0]));
   const [reportPeriodType, setReportPeriodType] = useState<'month' | 'term' | 'annual'>('month');
 
   // Directory filter
@@ -997,7 +997,7 @@ export default function EvaluationPage({ currentUser, selectedYear: propYear, on
   }
 
   function resetForm() {
-    setTeacherId(''); setMonth(MONTHS[0]); setTerm(TERMS[0]); setYear(currentYear);
+    setTeacherId(''); setMonth(getActiveSemester() === 's2' ? 'يناير' : MONTHS[0]); setTerm(getActiveSemester() === 's2' ? TERMS[1] : TERMS[0]); setYear(currentYear);
     setCriteria(EMPTY_CRITERIA()); setStrengths(''); setImprove('');
     setRecommend(''); setActionPlan(''); setEvidence(''); setNotes('');
     setEditingId(null); setSaved(false); setSaveError('');

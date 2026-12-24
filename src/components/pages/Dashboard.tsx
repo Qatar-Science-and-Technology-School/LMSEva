@@ -1,7 +1,8 @@
 'use client';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { db, MONTHS, ACADEMIC_YEARS, getPerformanceLevel, getDeptName, getUserDeptIds, getUserDeptLabel, getMonthlyDepartmentHonorees, isExcludedTeacher, SCHOOL_NAME, SEMESTER1_2026_LMS_METRICS } from '@/lib/data';
-import { isPrimarySemester1 } from '@/lib/semesterContext';
+import { isPrimarySemester1, getActiveSemester, getMonthsForSemester } from '@/lib/semesterContext';
+import { SEMESTER_META } from '@/lib/schoolCalendar';
 import type { User, Teacher, Evaluation, Department, ModelLessonEvaluation, Achievement, DailyTask, ElearningSms } from '@/lib/data';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { loadOperationalPlan, OperationalPlanState } from '@/lib/operationalPlanData';
@@ -165,10 +166,14 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
 
   // Takreem Official Department Honorees Logic for Dashboard (100% unified with TakreemPage & ReportsPage)
   const takreemHonorees = useMemo(() => {
-    const APPROVED_MONTHS = ['سبتمبر', 'أكتوبر', 'نوفمبر', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو'];
+    const activeSem = getActiveSemester();
+    const semMonths = getMonthsForSemester(activeSem);
     const evalsInYear = evaluations.filter(e => e.academicYear === selYear);
-    const monthsWithEvals = APPROVED_MONTHS.filter(m => evalsInYear.some(e => e.month === m));
-    const targetMonth = selMonth || (monthsWithEvals.length > 0 ? monthsWithEvals[monthsWithEvals.length - 1] : 'سبتمبر');
+    if (!isPrimarySemester1(selYear) && evalsInYear.length === 0) {
+      return { month: semMonths[0], data: [] };
+    }
+    const monthsWithEvals = semMonths.filter(m => evalsInYear.some(e => e.month === m));
+    const targetMonth = selMonth || (monthsWithEvals.length > 0 ? monthsWithEvals[monthsWithEvals.length - 1] : semMonths[0]);
 
     let honoreeList = getMonthlyDepartmentHonorees(evaluations, teachers, departments, selYear, targetMonth);
     if (isCoord && coordDepts.length > 0) {
@@ -310,8 +315,8 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
             <h1 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#0F2044', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span>📊</span> لوحة المؤشرات الشاملة والمترابطة
             </h1>
-            <span style={{ background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', padding: '0.18rem 0.65rem', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 800 }}>
-              مزامنة حية لكافة الأقسام
+            <span style={{ background: getActiveSemester() === 's2' ? '#FDF2F8' : '#ECFDF5', color: getActiveSemester() === 's2' ? '#8A1538' : '#047857', border: `1px solid ${getActiveSemester() === 's2' ? '#FBCFE8' : '#A7F3D0'}`, padding: '0.18rem 0.65rem', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 800 }}>
+              {selYear} · {SEMESTER_META[getActiveSemester()].label} ({SEMESTER_META[getActiveSemester()].rangeLabel})
             </span>
           </div>
           <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.25rem 0 0' }}>
@@ -327,7 +332,7 @@ export default function Dashboard({ currentUser, onViewTeacher, onNavigate, sele
           <select className="form-input" style={{ width: 'auto', minWidth: '110px' }}
             value={selMonth} onChange={e => setSelMonth(e.target.value)}>
             <option value="">كل الأشهر</option>
-            {MONTHS.map(m => <option key={m}>{m}</option>)}
+            {getMonthsForSemester().map(m => <option key={m}>{m}</option>)}
           </select>
           <select className="form-input" style={{ width: 'auto', minWidth: '160px' }}
             value={selDept} onChange={e => setSelDept(e.target.value)}

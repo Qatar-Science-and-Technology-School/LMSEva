@@ -14,6 +14,7 @@ import * as XLSX from 'xlsx';
 import { ACADEMIC_YEARS, isSuperAdmin } from '@/lib/data';
 import type { User } from '@/lib/data';
 import { COLLECTIONS } from '@/lib/firestoreDb';
+import { getActiveSemester } from '@/lib/semesterContext';
 import {
   SEMESTER_CONFIG,
   createDefaultSemesterReport,
@@ -49,13 +50,13 @@ export default function SemesterReportPage({ currentUser, selectedYear: propYear
   const [reportYear, setReportYear] = useState<string>(
     propYear && propYear !== 'all' ? propYear : '2026-2027'
   );
-  const [semesterKey, setSemesterKey] = useState<SemesterKey>('s1');
+  const [semesterKey, setSemesterKey] = useState<SemesterKey>(() => getActiveSemester());
 
   const [report, setReport] = useState<SemesterReportData>(() =>
-    createDefaultSemesterReport(propYear && propYear !== 'all' ? propYear : '2026-2027', 's1')
+    createDefaultSemesterReport(propYear && propYear !== 'all' ? propYear : '2026-2027', getActiveSemester())
   );
   const [draft, setDraft] = useState<SemesterReportData>(() =>
-    createDefaultSemesterReport(propYear && propYear !== 'all' ? propYear : '2026-2027', 's1')
+    createDefaultSemesterReport(propYear && propYear !== 'all' ? propYear : '2026-2027', getActiveSemester())
   );
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
