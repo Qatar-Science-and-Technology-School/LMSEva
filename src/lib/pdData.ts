@@ -51,6 +51,13 @@ export interface Workshop {
   createdAt: string;
   updatedAt: string;
   attendees?: PDAttendee[];
+  // Official approved 3-part workshop reporting & training impact measurement fields
+  timeRange?: string; // e.g. '1:30 - 3:00'
+  followUpChecks?: string[]; // keys from official 8 checkboxes
+  followUpOthersText?: string;
+  impactProgramCategory?: string;
+  impactTool?: string;
+  impactRecords?: WorkshopImpactRecord[];
   // Legacy support for older fields if needed
   nameAr?: string;
   nameEn?: string;
@@ -70,6 +77,18 @@ export interface Workshop {
   lastUpdate?: string;
   type?: string;
   subject?: string;
+}
+
+export type TrainingNeedClassification = 'ضروري' | 'أساسي' | 'ثانوي' | 'إثرائي';
+
+export interface WorkshopImpactRecord {
+  teacherId?: string;
+  name: string;
+  jobTitle?: string;
+  department?: string;
+  needClassification?: TrainingNeedClassification;
+  preLevel?: number | null; // 0..4 (0=0%, 1=25%, 2=50%, 3=75%, 4=100%)
+  postLevel?: number | null; // 0..4
 }
 
 export interface PDAttendee {

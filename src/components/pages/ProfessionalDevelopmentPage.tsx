@@ -34,6 +34,11 @@ import {
   ComposedChart, Scatter, LabelList
 } from 'recharts';
 import { SingleWorkshopReport, SingleIndividualPDReport, PDReportsCenterTab } from './PDReports';
+import {
+  exportWorkshopImpactExcel,
+  printOfficialMonthlyWorkshopsPackage,
+  printOfficialWorkshopFullPackage,
+} from '@/lib/officialWorkshopReportPrinter';
 import MeeeCertifiedReportModal from './MeeeCertifiedReportModal';
 import { RichBulletTextarea, FormattedReportPoints } from '@/components/RichBulletTextarea';
 import PDPlanTab from './PDPlanTab';
@@ -1173,6 +1178,36 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
 
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
+                  onClick={() =>
+                    printOfficialMonthlyWorkshopsPackage(
+                      filteredWorkshops,
+                      teachers,
+                      departments,
+                      filterWorkshopMonth === 'all' ? 'كافة أشهر العام' : `شهر ${filterWorkshopMonth}`,
+                      filterYear === 'all' ? '2026-2027' : filterYear,
+                      'full'
+                    )
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    background: '#8A1538',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '0.7rem 1.25rem',
+                    borderRadius: '12px',
+                    fontWeight: 800,
+                    fontSize: '0.86rem',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 12px rgba(138,21,56,0.22)',
+                  }}
+                  title="طباعة جميع ورش العمل الجماعية وفق النماذج الرسمية المعتمدة الثلاثة: التقرير + كشف الحضور + استمارة قياس الأثر"
+                >
+                  <FileText size={16} />
+                  <span>طباعة النماذج المعتمدة (التقرير + الحضور + قياس الأثر)</span>
+                </button>
+                <button
                   onClick={() => setShowMonthlyWorkshopsReport(true)}
                   style={{
                     display: 'inline-flex',
@@ -1191,7 +1226,7 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
                   }}
                 >
                   <Printer size={17} />
-                  <span>🖨️ طباعة تقرير ورش العمل الجماعية ({filterWorkshopMonth === 'all' ? 'كافة الأشهر' : `شهر ${filterWorkshopMonth}`})</span>
+                  <span>🖨️ ملخص ورش العمل ({filterWorkshopMonth === 'all' ? 'كافة الأشهر' : `شهر ${filterWorkshopMonth}`})</span>
                 </button>
               </div>
             </div>
@@ -1256,11 +1291,13 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
                           </span>
                         </td>
                         <td style={{ padding: '1.5rem 1rem' }}>
-                          <div style={{ display: 'flex', gap: '0.6rem' }}>
-                            <button onClick={() => setReportingWorkshop(w)} style={{ padding: '0.6rem', borderRadius: '12px', border: '1px solid #BAE6FD', background: '#F0F9FF', cursor: 'pointer', color: '#0369A1' }} title="التقرير الرسمي المعتمد (مع كشف الحضور والتوقيعات)"><FileText size={18} /></button>
-                            <button onClick={() => setSelectedWorkshop(w)} style={{ padding: '0.6rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#fff', cursor: 'pointer' }} title="عرض التفاصيل"><Eye size={18} /></button>
-                            {canEdit && <button onClick={() => { setEditingWorkshop(w); setIsFormOpen(true); }} style={{ padding: '0.6rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#fff', cursor: 'pointer', color: '#1E40AF' }} title="تعديل"><Edit2 size={18} /></button>}
-                            {canDelete && <button onClick={() => handleDeleteWorkshop(w.id)} style={{ padding: '0.6rem', borderRadius: '12px', border: '1px solid #FEE2E2', background: '#fff', cursor: 'pointer', color: '#EF4444' }} title="حذف"><Trash2 size={18} /></button>}
+                          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            <button onClick={() => setReportingWorkshop(w)} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #BAE6FD', background: '#F0F9FF', cursor: 'pointer', color: '#0369A1' }} title="معاينة وطباعة النماذج الرسمية المعتمدة الثلاثة (التقرير + كشف الحضور + قياس الأثر)"><FileText size={17} /></button>
+                            <button onClick={() => printOfficialWorkshopFullPackage(w, teachers, departments, 'full')} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #FBCFE8', background: '#FDF2F8', cursor: 'pointer', color: '#8A1538' }} title="طباعة فورية للحزمة الرسمية المعتمدة (التقرير + الحضور + قياس الأثر PDF)"><Printer size={17} /></button>
+                            <button onClick={() => exportWorkshopImpactExcel(w, teachers, departments)} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #A7F3D0', background: '#ECFDF5', cursor: 'pointer', color: '#047857' }} title="تصدير أداة قياس الأثر التدريبي (Excel بالمعادلات)"><FileSpreadsheet size={17} /></button>
+                            <button onClick={() => setSelectedWorkshop(w)} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#fff', cursor: 'pointer' }} title="عرض التفاصيل"><Eye size={17} /></button>
+                            {canEdit && <button onClick={() => { setEditingWorkshop(w); setIsFormOpen(true); }} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#fff', cursor: 'pointer', color: '#1E40AF' }} title="تعديل"><Edit2 size={17} /></button>}
+                            {canDelete && <button onClick={() => handleDeleteWorkshop(w.id)} style={{ padding: '0.55rem', borderRadius: '12px', border: '1px solid #FEE2E2', background: '#fff', cursor: 'pointer', color: '#EF4444' }} title="حذف"><Trash2 size={17} /></button>}
                           </div>
                         </td>
                       </tr>
@@ -1276,7 +1313,9 @@ export default function ProfessionalDevelopmentPage({ currentUser, selectedYear:
       {/* Modals */}
       {selectedWorkshop && (
         <WorkshopModal 
-          workshop={selectedWorkshop} 
+          workshop={selectedWorkshop}
+          teachers={teachers}
+          departments={departments}
           onClose={() => setSelectedWorkshop(null)} 
           onEdit={() => { setEditingWorkshop(selectedWorkshop); setIsFormOpen(true); setSelectedWorkshop(null); }} 
           onPrint={() => { setReportingWorkshop(selectedWorkshop); setSelectedWorkshop(null); }}
@@ -1412,7 +1451,7 @@ function FilterSelect({ value, onChange, options, label }: any) {
   );
 }
 
-function WorkshopModal({ workshop, onClose, onEdit, onPrint, canEdit }: any) {
+function WorkshopModal({ workshop, teachers = initialTeachers, departments = initialDepartments, onClose, onEdit, onPrint, canEdit }: any) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,32,68,0.4)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(10px)' }} onClick={onClose}>
       <div style={{ width: '90%', maxWidth: '1100px', maxHeight: '90vh', background: '#fff', borderRadius: '32px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }} onClick={e => e.stopPropagation()}>
@@ -1427,8 +1466,9 @@ function WorkshopModal({ workshop, onClose, onEdit, onPrint, canEdit }: any) {
               <p style={{ opacity: 0.7, fontSize: '0.85rem', marginTop: '0.25rem' }}>{workshop.id}</p>
             )}
           </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            <button onClick={onPrint} style={{ background: '#00B4D8', border: 'none', borderRadius: '14px', padding: '0.7rem 1.3rem', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800 }}><FileText size={18} /> التقرير الرسمي (مع كشف وتواقيع الحضور)</button>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <button onClick={onPrint} style={{ background: '#00B4D8', border: 'none', borderRadius: '14px', padding: '0.7rem 1.2rem', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, fontSize: '0.9rem' }}><FileText size={17} /> النماذج الرسمية (التقرير + الحضور + قياس الأثر)</button>
+            <button onClick={() => exportWorkshopImpactExcel(workshop, teachers, departments)} style={{ background: '#129B82', border: 'none', borderRadius: '14px', padding: '0.7rem 1.1rem', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, fontSize: '0.9rem' }}><FileSpreadsheet size={17} /> قياس الأثر (Excel)</button>
             <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '14px', padding: '0.7rem', color: '#fff', cursor: 'pointer' }}><X size={24} /></button>
           </div>
         </div>

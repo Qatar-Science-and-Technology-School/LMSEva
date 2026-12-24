@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { Workshop, IndividualPDRecord } from '@/lib/pdData';
 import { sortWorkshopsNewestFirst, sortIndividualRecordsNewestFirst } from '@/lib/pdData';
+import { printOfficialMonthlyWorkshopsPackage } from '@/lib/officialWorkshopReportPrinter';
 import * as XLSX from 'xlsx';
 
 // ─── 1. تقرير ورش التطوير المهني الجماعية الشهري ──────────────────────────────
@@ -39,6 +40,8 @@ export function MonthlyWorkshopsReport({
   workshops: rawWorkshops,
   selectedMonth,
   selectedYear,
+  teachers = [],
+  departments = [],
   onClose
 }: MonthlyWorkshopsReportProps) {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -212,6 +215,28 @@ export function MonthlyWorkshopsReport({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={() =>
+              printOfficialMonthlyWorkshopsPackage(
+                workshops,
+                teachers,
+                departments,
+                monthLabel,
+                selectedYear,
+                'full'
+              )
+            }
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.45rem',
+              background: '#8A1538',
+              color: '#fff', border: 'none', padding: '0.65rem 1.25rem', borderRadius: '10px',
+              fontWeight: 800, fontSize: '0.86rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(138,21,56,0.35)'
+            }}
+            title="طباعة جميع ورش الشهر بالنماذج الرسمية المعتمدة الثلاثة: التقرير + كشف الحضور + استمارة قياس الأثر"
+          >
+            <FileText size={16} /> طباعة النماذج المعتمدة لكل الورش (3 نماذج/ورشة)
+          </button>
+
           <button
             onClick={() => window.print()}
             style={{
